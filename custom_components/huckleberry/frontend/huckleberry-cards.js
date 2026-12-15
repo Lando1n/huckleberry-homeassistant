@@ -346,10 +346,15 @@ function escapeHtml(text) {
     .replaceAll('"', "&quot;");
 }
 
+// Mode icons are inline stroke SVGs in currentColor, so they follow the
+// button state (theme color normally, white when selected). The droplet
+// path is from Tabler Icons (MIT); the swirl is drawn in the same style.
+const dropletSvg = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.502 19.423c2.602 2.105 6.395 2.105 8.996 0c2.602 -2.105 3.262 -5.708 1.566 -8.546l-4.89 -7.26c-.42 -.625 -1.287 -.803 -1.936 -.397a1.376 1.376 0 0 0 -.41 .397l-4.893 7.26c-1.695 2.838 -1.035 6.441 1.567 8.546" /></svg>`;
+const pooSvg = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1.5 0 2.5 1 2.5 2.2 0 .9-.6 1.6-1.4 2 2.9.5 5 2.7 5 5.3 0 1.3-.5 2.4-1.4 3.2 1.5.9 2.4 2.3 2.4 3.8 0 1.7-1.4 2.9-3.1 2.9H8c-1.7 0-3.1-1.2-3.1-2.9 0-1.5.9-2.9 2.4-3.8-.9-.8-1.4-1.9-1.4-3.2 0-2.6 2.1-4.8 5-5.3-.8-.4-1.4-1.1-1.4-2C9.5 4 10.5 3 12 3Z" /></svg>`;
 const DIAPER_MODES = [
-  ["pee", "Pee", "💧"],
-  ["poo", "Poo", "💩"],
-  ["both", "Both", "💧💩"],
+  ["pee", "Pee", dropletSvg(28)],
+  ["poo", "Poo", pooSvg(28)],
+  ["both", "Both", dropletSvg(20) + pooSvg(20)],
 ];
 const DIAPER_SIZES = [
   ["little", "Little", 4],
@@ -516,11 +521,14 @@ class HuckleberryDiaperCard extends HTMLElement {
           flex: 1; padding: 14px 8px; border-radius: 12px; cursor: pointer;
           border: 1px solid var(--divider-color, #e0e0e0);
           background: var(--card-background-color, #fff);
+          color: var(--primary-text-color, #212121);
           font-size: 1.6rem; line-height: 1;
+          display: flex; align-items: center; justify-content: center; gap: 2px;
         }
         button.mode.selected {
-          background: var(--primary-color, #03a9f4); border-color: transparent;
+          background: var(--primary-color, #03a9f4); border-color: transparent; color: #fff;
         }
+        button.mode svg { display: block; }
         .panel { display: flex; flex-direction: column; gap: 12px; }
         .field { display: flex; flex-direction: column; gap: 6px; }
         .field label { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
