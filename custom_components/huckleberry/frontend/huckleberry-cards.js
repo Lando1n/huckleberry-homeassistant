@@ -66,10 +66,15 @@ class HuckleberryFeedingCard extends HTMLElement {
     this._bottleType = "formula";
     this._bottleUnits = "ml";
     this._elapsedTimer = null;
+    this._localStarts = { left: null, right: null };
     this._render();
   }
 
   connectedCallback() {
+    this._ensureElapsedTimer();
+  }
+
+  _ensureElapsedTimer() {
     if (!this._elapsedTimer) {
       this._elapsedTimer = setInterval(() => {
         this.shadowRoot.querySelectorAll("[data-elapsed-side]").forEach((node) => {
@@ -96,6 +101,20 @@ class HuckleberryFeedingCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    this._ensureElapsedTimer();
+    // Remember when each side switched on, as a fallback start time if
+    // the nursing sensor or its start attribute is unavailable.
+    const entities = this._entities();
+    for (const side of ["left", "right"]) {
+      const state = this._state(entities[side]);
+      if (state && state.state === "on") {
+        if (!this._localStarts[side]) {
+          this._localStarts[side] = Date.now();
+        }
+      } else {
+        this._localStarts[side] = null;
+      }
+    }
     this._render();
   }
 
@@ -177,16 +196,22 @@ class HuckleberryFeedingCard extends HTMLElement {
     const attrs = sensor ? sensor.attributes : null;
     const activeSide =
       (attrs && (attrs.current_active_side || attrs.current_last_side)) || "";
+    let start = null;
     if (
-      !sensor ||
-      !attrs ||
-      !attrs.current_start ||
-      String(activeSide).toLowerCase() !== side
+      sensor &&
+      attrs &&
+      attrs.current_start &&
+      String(activeSide).toLowerCase() === side
     ) {
-      return "--:--";
+      const parsed = new Date(attrs.current_start).getTime();
+      if (Number.isFinite(parsed)) {
+        start = parsed;
+      }
     }
-    const start = new Date(attrs.current_start).getTime();
-    if (!Number.isFinite(start)) {
+    if (start === null) {
+      start = this._localStarts[side];
+    }
+    if (start === null) {
       return "--:--";
     }
     const totalSeconds = Math.max(0, Math.floor((Date.now() - start) / 1000));
