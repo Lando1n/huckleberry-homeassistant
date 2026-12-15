@@ -55,6 +55,14 @@ jobs:
           # Stable tags are vX.Y.Z. Preview builds roll the patch forward, with
           # a date stamp and the workflow's incrementing run number.
           BASE_VERSION=${BASE#v}
+          if [ -z "$BASE_VERSION" ]; then
+            # No stable tag yet (fresh fork). Fall back to the project
+            # version so the tag stays a valid X.Y.Z and sorts correctly.
+            # An empty base produced v.1-beta tags, where .9 sorted
+            # above .11 as a string.
+            BASE_VERSION=$(grep -m1 '^version =' pyproject.toml | sed 's/.*"\(.*\)".*/\1/')
+            BASE_VERSION=${BASE_VERSION:-0.0.0}
+          fi
           BASE_PATCH=${BASE_VERSION##*.}
           NEXT_VERSION="${BASE_VERSION%.*}.$((BASE_PATCH + 1))"
           TAG="v${NEXT_VERSION}-beta.$(date +%Y%m%d).${GITHUB_RUN_NUMBER}"
