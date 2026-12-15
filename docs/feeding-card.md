@@ -8,7 +8,7 @@ The feeding card is registered automatically when the integration loads, so it a
 
 The card takes a `show_title` option (default true) that hides the child name heading when set to false.
 
-The feeding card has three round buttons: **Left** and **Right** toggle nursing on that side using the child's nursing switches, lit while that side is active. **Bottle** opens a panel for logging a bottle feed with amount, a Breast Milk or Formula radio, and ml or oz units. Point `device_id` at the child device, or pick it in the visual editor when you add the card. No YAML is required. The nursing switches are found from the device automatically. Set them explicitly with `left_entity` and `right_entity` only if the automatic lookup picks the wrong entities.
+The feeding card shows one tile per breast side. Each tile shows the side, the elapsed nursing time while that side is active, and a round play/pause button that toggles nursing on that side using the child's nursing switches. The **Log bottle feed** tile underneath opens a panel for logging a bottle feed with amount, a Breast Milk or Formula radio, and ml or oz units. Point `device_id` at the child device, or pick it in the visual editor when you add the card. No YAML is required. The nursing switches and the nursing sensor (used for elapsed time) are found from the device automatically. Set them explicitly with `left_entity`, `right_entity`, and `nursing_entity` only if the automatic lookup picks the wrong entities.
 
 ```yaml
 type: custom:huckleberry-feeding-card

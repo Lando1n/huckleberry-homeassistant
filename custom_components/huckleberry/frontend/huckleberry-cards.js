@@ -16,7 +16,13 @@ const bottleSvg = (size) =>
 
 class HuckleberryFeedingCard extends HTMLElement {
   static getStubConfig() {
-    return { device_id: "", left_entity: "", right_entity: "", show_title: true };
+    return {
+      device_id: "",
+      left_entity: "",
+      right_entity: "",
+      nursing_entity: "",
+      show_title: true,
+    };
   }
 
   static getConfigForm() {
@@ -39,6 +45,11 @@ class HuckleberryFeedingCard extends HTMLElement {
           selector: { entity: { domain: "switch" } },
         },
         { name: "name", label: "Name (optional)" },
+        {
+          name: "nursing_entity",
+          label: "Nursing sensor (optional)",
+          selector: { entity: { domain: "sensor" } },
+        },
         { name: "show_title", label: "Show title", selector: { boolean: {} } },
       ],
     };
@@ -54,7 +65,25 @@ class HuckleberryFeedingCard extends HTMLElement {
     this._bottleOpen = false;
     this._bottleType = "formula";
     this._bottleUnits = "ml";
+    this._elapsedTimer = null;
     this._render();
+  }
+
+  connectedCallback() {
+    if (!this._elapsedTimer) {
+      this._elapsedTimer = setInterval(() => {
+        this.shadowRoot.querySelectorAll("[data-elapsed-side]").forEach((node) => {
+          node.textContent = this._elapsedText(node.dataset.elapsedSide);
+        });
+      }, 1000);
+    }
+  }
+
+  disconnectedCallback() {
+    if (this._elapsedTimer) {
+      clearInterval(this._elapsedTimer);
+      this._elapsedTimer = null;
+    }
   }
 
   setConfig(config) {
@@ -120,6 +149,70 @@ class HuckleberryFeedingCard extends HTMLElement {
       return null;
     }
     return this._hass.states[entityId] || null;
+  }
+
+  _sensorEntityId() {
+    if (this._config.nursing_entity) {
+      return this._config.nursing_entity;
+    }
+    const deviceId = this._deviceId();
+    if (!deviceId || !this._hass || !this._hass.entities) {
+      return "";
+    }
+    for (const [entityId, entry] of Object.entries(this._hass.entities)) {
+      if (
+        entry.device_id === deviceId &&
+        entry.platform === "huckleberry" &&
+        typeof entry.unique_id === "string" &&
+        entry.unique_id.endsWith("_nursing")
+      ) {
+        return entityId;
+      }
+    }
+    return "";
+  }
+
+  _elapsedText(side) {
+    const sensor = this._state(this._sensorEntityId());
+    const attrs = sensor ? sensor.attributes : null;
+    const activeSide =
+      (attrs && (attrs.current_active_side || attrs.current_last_side)) || "";
+    if (
+      !sensor ||
+      !attrs ||
+      !attrs.current_start ||
+      String(activeSide).toLowerCase() !== side
+    ) {
+      return "--:--";
+    }
+    const start = new Date(attrs.current_start).getTime();
+    if (!Number.isFinite(start)) {
+      return "--:--";
+    }
+    const totalSeconds = Math.max(0, Math.floor((Date.now() - start) / 1000));
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const mm = String(minutes).padStart(2, "0");
+    const ss = String(seconds).padStart(2, "0");
+    return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
+  }
+
+  _sideStateText(side, isOn) {
+    if (isOn) {
+      return "Active";
+    }
+    const sensor = this._state(this._sensorEntityId());
+    const attrs = sensor ? sensor.attributes : null;
+    const lastSide = attrs ? attrs.current_last_side || "" : "";
+    if (
+      sensor &&
+      sensor.state === "paused" &&
+      String(lastSide).toLowerCase() === side
+    ) {
+      return "Paused";
+    }
+    return "Off";
   }
 
   async _toggleSide(entityId, turnOn) {
@@ -202,12 +295,18 @@ class HuckleberryFeedingCard extends HTMLElement {
           : null) ||
       "Feeding";
 
-    const sideCell = (label, entityId, isOn) => {
-      const icon = isOn ? pauseSvg(26) : playSvg(26);
+    const tile = (side, label, entityId, isOn) => {
+      const icon = isOn ? pauseSvg(20) : playSvg(20);
       const button = entityId
-        ? `<button class="circ ${isOn ? "on" : ""}" data-entity="${entityId}" data-on="${isOn ? "true" : "false"}" aria-label="${label}">${icon}</button>`
-        : `<button class="circ" disabled aria-label="${label}">${icon}</button>`;
-      return `<div class="cell">${button}<span class="clabel">${label}</span></div>`;
+        ? `<button class="tbtn ${isOn ? "on" : ""}" data-entity="${entityId}" data-on="${isOn ? "true" : "false"}" aria-label="${label}">${icon}</button>`
+        : `<button class="tbtn" disabled aria-label="${label}">${icon}</button>`;
+      return `
+        <div class="tile ${isOn ? "on" : ""}">
+          <div class="tlabel">${label} breast</div>
+          <div class="elapsed" data-elapsed-side="${side}">${this._elapsedText(side)}</div>
+          <div class="estate">${this._sideStateText(side, isOn)}</div>
+          ${button}
+        </div>`;
     };
 
     const radioGroup = (group, options, current) => `
@@ -245,20 +344,45 @@ class HuckleberryFeedingCard extends HTMLElement {
         ha-card { overflow: hidden; }
         .content { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
         .title { font-size: 1.1rem; font-weight: 500; }
-        .circles { display: flex; justify-content: space-around; }
-        .cell { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--primary-text-color, #212121); }
-        button.circ {
-          width: 68px; height: 68px; border-radius: 50%; cursor: pointer;
+        .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .tile {
+          position: relative; border: 1px solid var(--divider-color, #e0e0e0);
+          border-radius: 16px; padding: 14px; min-height: 104px;
+          color: var(--primary-text-color, #212121);
+          background: var(--card-background-color, #fff);
+        }
+        .tile.on {
+          border-color: var(--primary-color, #03a9f4);
+          background: color-mix(in srgb, var(--primary-color, #03a9f4) 12%, var(--card-background-color, #fff));
+        }
+        .tlabel { font-size: 0.9rem; color: var(--secondary-text-color, #727272); }
+        .elapsed { font-size: 2rem; font-weight: 500; margin-top: 8px; font-variant-numeric: tabular-nums; }
+        .estate { font-size: 0.85rem; color: var(--secondary-text-color, #727272); margin-top: 2px; }
+        button.tbtn {
+          position: absolute; right: 12px; bottom: 12px;
+          width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
           border: 1px solid var(--divider-color, #e0e0e0);
           background: var(--card-background-color, #fff);
           color: var(--primary-text-color, #212121);
           display: flex; align-items: center; justify-content: center;
         }
-        button.circ.on {
+        button.tbtn.on {
           background: var(--primary-color, #03a9f4); color: #fff; border-color: transparent;
         }
-        button.circ:disabled { opacity: 0.5; cursor: default; }
-        .clabel { font-size: 0.95rem; }
+        button.tbtn:disabled { opacity: 0.5; cursor: default; }
+        button.bottle-tile {
+          display: flex; align-items: center; gap: 12px; width: 100%;
+          border: 1px solid var(--divider-color, #e0e0e0); border-radius: 16px;
+          padding: 14px; cursor: pointer;
+          background: var(--card-background-color, #fff);
+          color: var(--primary-text-color, #212121); font-size: 1rem;
+        }
+        button.bottle-tile.on {
+          border-color: var(--primary-color, #03a9f4);
+          background: color-mix(in srgb, var(--primary-color, #03a9f4) 12%, var(--card-background-color, #fff));
+        }
+        .bottle-tile .bt-label { flex: 1; text-align: left; }
+        .bottle-tile .chev { color: var(--secondary-text-color, #727272); font-size: 1.3rem; }
         .bottle { display: flex; flex-direction: column; gap: 12px; }
         .field { display: flex; flex-direction: column; gap: 4px; width: 100%; }
         .field label { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
@@ -288,11 +412,11 @@ class HuckleberryFeedingCard extends HTMLElement {
       <ha-card>
         <div class="content">
           ${this._config.show_title === false ? "" : `<div class="title">${this._escape(title)}</div>`}
-          <div class="circles">
-            ${sideCell("Left", entities.left, leftOn)}
-            ${sideCell("Right", entities.right, rightOn)}
-            <div class="cell"><button class="circ bottle-toggle ${this._bottleOpen ? "on" : ""}" aria-label="Bottle">${bottleSvg(28)}</button><span class="clabel">Bottle</span></div>
+          <div class="tiles">
+            ${tile("left", "Left", entities.left, leftOn)}
+            ${tile("right", "Right", entities.right, rightOn)}
           </div>
+          <button class="bottle-tile bottle-toggle ${this._bottleOpen ? "on" : ""}" aria-label="Log bottle feed">${bottleSvg(28)}<span class="bt-label">Log bottle feed</span><span class="chev">&#8250;</span></button>
           ${bottlePanel}
           ${this._error ? `<div class="error">${this._escape(this._error)}</div>` : ""}
           ${this._notice ? `<div class="notice">${this._escape(this._notice)}</div>` : ""}
@@ -307,7 +431,7 @@ class HuckleberryFeedingCard extends HTMLElement {
       }
     }
 
-    root.querySelectorAll("button.circ[data-entity]").forEach((button) => {
+    root.querySelectorAll("button.tbtn[data-entity]").forEach((button) => {
       button.addEventListener("click", () => {
         this._toggleSide(button.dataset.entity, button.dataset.on !== "true");
       });
