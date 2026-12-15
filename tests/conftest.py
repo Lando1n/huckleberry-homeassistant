@@ -18,11 +18,13 @@ from huckleberry_api.firebase_types import (
 def _make_user_document(
     *child_refs: FirebaseUserChildRef,
     hb_child_ids: list[str] | None = None,
+    last_child: str | None = None,
 ) -> FirebaseUserDocument:
     """Build a minimal FirebaseUserDocument."""
     return FirebaseUserDocument(
         email="test@example.com",
         childList=list(child_refs),
+        lastChild=last_child,
         hbChilds=(
             {cid: FirebaseHbChildRef(addedAt="2026-01-01T00:00:00Z") for cid in hb_child_ids}
             if hb_child_ids is not None
@@ -74,13 +76,16 @@ def _build_mock_api(
     child_refs: list[FirebaseUserChildRef],
     child_docs: dict[str, FirebaseChildDocument],
     hb_child_ids: list[str] | None = None,
+    last_child: str | None = None,
 ) -> MagicMock:
     """Build a mock HuckleberryAPI backed by async mocks."""
     mock = MagicMock()
     mock.authenticate = AsyncMock()
     mock.ensure_session = AsyncMock()
     mock.get_user = AsyncMock(
-        return_value=_make_user_document(*child_refs, hb_child_ids=hb_child_ids)
+        return_value=_make_user_document(
+            *child_refs, hb_child_ids=hb_child_ids, last_child=last_child
+        )
     )
     mock.get_child = AsyncMock(side_effect=lambda cid: child_docs.get(cid))
 
@@ -179,6 +184,16 @@ def mock_huckleberry_api_shared_children():
         [CHILD_REFS_MULTI[0]],
         CHILD_DOCS_MULTI,
         hb_child_ids=["child_1", "child_2", "child_3"],
+    )
+
+
+@pytest.fixture
+def mock_huckleberry_api_last_child_only():
+    """Mock the Huckleberry API where the second child is only lastChild."""
+    return _build_mock_api(
+        [CHILD_REFS_MULTI[0]],
+        CHILD_DOCS_MULTI,
+        last_child="child_2",
     )
 
 

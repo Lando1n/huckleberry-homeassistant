@@ -110,12 +110,20 @@ async def _async_load_child_profiles(
     user: FirebaseUserDocument,
 ) -> list[HuckleberryChildProfile]:
     """Resolve user child references to full child documents."""
+    _LOGGER.info(
+        "Huckleberry child references: childList=%s hbChilds=%s lastChild=%s",
+        [child_ref.cid for child_ref in user.childList],
+        list(user.hbChilds or {}),
+        user.lastChild,
+    )
     child_refs = list(user.childList)
     known_child_ids = {child_ref.cid for child_ref in child_refs}
     for hb_child_id in user.hbChilds or {}:
         if hb_child_id not in known_child_ids:
             known_child_ids.add(hb_child_id)
             child_refs.append(FirebaseUserChildRef(cid=hb_child_id))
+    if user.lastChild and user.lastChild not in known_child_ids:
+        child_refs.append(FirebaseUserChildRef(cid=user.lastChild))
 
     child_documents = await asyncio.gather(
         *(api.get_child(child_ref.cid) for child_ref in child_refs)
@@ -135,6 +143,11 @@ async def _async_load_child_profiles(
             )
         )
 
+    _LOGGER.info(
+        "Loaded %d Huckleberry child profiles: %s",
+        len(profiles),
+        [(profile.uid, profile.name) for profile in profiles],
+    )
     return profiles
 
 

@@ -311,3 +311,29 @@ async def test_shared_children_from_hbchilds_are_loaded(
 
     assert hass.states.get("switch.second_child_sleep_timer") is not None
     assert hass.states.get("switch.third_child_sleep_timer") is not None
+
+
+async def test_last_child_not_in_childlist_is_loaded(
+    hass: HomeAssistant, mock_huckleberry_api_last_child_only
+):
+    """A child referenced only by lastChild is loaded in addition to childList."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_EMAIL: "test@example.com", CONF_PASSWORD: "test_password"},
+    )
+    entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.huckleberry.HuckleberryAPI",
+        return_value=mock_huckleberry_api_last_child_only,
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert entry.state.value == "loaded"
+    assert mock_huckleberry_api_last_child_only.get_child.call_count == 2
+
+    children_sensor = hass.states.get("sensor.huckleberry_children")
+    assert children_sensor is not None
+    assert children_sensor.state == "2"
+    assert hass.states.get("switch.second_child_sleep_timer") is not None
