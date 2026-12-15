@@ -881,3 +881,267 @@ window.customCards.push({
   description: "Log a pee, poo, or both diaper with size and colour.",
   preview: true,
 });
+
+const rulerSvg = (size) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16.5 16.5 4l3.5 3.5L7.5 20 4 16.5Z" /><path d="m8 14 1.5 1.5" /><path d="m11 11 1.5 1.5" /><path d="m14 8 1.5 1.5" /></svg>`;
+
+const GROWTH_FIELDS = [
+  ["weight", "Weight"],
+  ["height", "Height"],
+  ["head", "Head circumference"],
+];
+
+class HuckleberryGrowthCard extends HTMLElement {
+  static getStubConfig() {
+    return { device_id: "", units: "metric", show_title: true };
+  }
+
+  static getConfigForm() {
+    return {
+      schema: [
+        {
+          name: "device_id",
+          label: "Child device",
+          required: true,
+          selector: { device: { integration: "huckleberry" } },
+        },
+        { name: "name", label: "Name (optional)" },
+        {
+          name: "units",
+          label: "Units",
+          selector: {
+            select: {
+              options: [
+                { value: "metric", label: "Metric (kg, cm)" },
+                { value: "imperial", label: "Imperial (lb, in)" },
+              ],
+              mode: "box",
+            },
+          },
+        },
+        { name: "show_title", label: "Show title", selector: { boolean: {} } },
+      ],
+    };
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._hass = null;
+    this._config = {};
+    this._expanded = false;
+    this._error = "";
+    this._notice = "";
+    this._render();
+  }
+
+  setConfig(config) {
+    if (!config) {
+      throw new Error("Invalid configuration");
+    }
+    this._config = config;
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  getCardSize() {
+    return 3;
+  }
+
+  _units() {
+    return this._config.units === "imperial" ? "imperial" : "metric";
+  }
+
+  _step(field) {
+    if (this._units() === "imperial") {
+      return field === "weight" ? 0.5 : 0.5;
+    }
+    return { weight: 0.1, height: 1, head: 0.5 }[field];
+  }
+
+  _unitLabel(field) {
+    if (this._units() === "imperial") {
+      return field === "weight" ? "lb" : "in";
+    }
+    return field === "weight" ? "kg" : "cm";
+  }
+
+  async _submit() {
+    this._error = "";
+    this._notice = "";
+    const deviceId = this._config.device_id || "";
+    if (!deviceId) {
+      this._error = "Set the child device in the card configuration.";
+      this._render();
+      return;
+    }
+    const data = { device_id: deviceId, units: this._units() };
+    for (const [field] of GROWTH_FIELDS) {
+      const raw = this.shadowRoot.querySelector(`.growth-${field}`).value.trim();
+      if (raw === "") {
+        continue;
+      }
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value < 0) {
+        this._error = "Measurements must be zero or more.";
+        this._render();
+        return;
+      }
+      if (value > 0) {
+        data[field] = value;
+      }
+    }
+    if (!("weight" in data) && !("height" in data) && !("head" in data)) {
+      this._error = "Enter at least one measurement.";
+      this._render();
+      return;
+    }
+    try {
+      await this._hass.callService("huckleberry", "log_growth", data);
+      this._notice = "Logged growth measurements";
+      this._expanded = false;
+    } catch (err) {
+      this._error = `Could not log growth: ${err.message || err}`;
+    }
+    this._render();
+  }
+
+  _render() {
+    const root = this.shadowRoot;
+    if (!root) {
+      return;
+    }
+    const saved = {};
+    for (const [field] of GROWTH_FIELDS) {
+      const input = root.querySelector(`.growth-${field}`);
+      saved[field] = input ? input.value : null;
+    }
+
+    const deviceId = this._config.device_id || "";
+    const title =
+      this._config.name ||
+      (deviceId &&
+        this._hass &&
+        this._hass.devices &&
+        this._hass.devices[deviceId]
+          ? this._hass.devices[deviceId].name
+          : null) ||
+      "Growth";
+
+    const panel = this._expanded
+      ? `
+          <div class="panel">
+            ${GROWTH_FIELDS.map(
+              ([field, label]) => `
+            <div class="field">
+              <label>${label} (${this._unitLabel(field)})</label>
+              <div class="stepper">
+                <button class="step-btn" data-field="${field}" data-dir="-1" aria-label="Decrease ${label}">&#8722;</button>
+                <input class="growth-${field}" type="number" min="0" step="any" inputmode="decimal" placeholder="—" />
+                <button class="step-btn" data-field="${field}" data-dir="1" aria-label="Increase ${label}">+</button>
+              </div>
+            </div>`
+            ).join("")}
+            <button class="submit">Submit</button>
+          </div>`
+      : "";
+
+    root.innerHTML = `
+      <style>
+        :host { display: block; }
+        ha-card { overflow: hidden; }
+        .content { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+        .title { font-size: 1.1rem; font-weight: 500; }
+        button.growth-toggle {
+          padding: 16px 8px; border-radius: 12px; cursor: pointer;
+          border: 1px solid var(--divider-color, #e0e0e0);
+          background: var(--card-background-color, #fff);
+          color: var(--primary-text-color, #212121);
+          display: flex; align-items: center; justify-content: center;
+        }
+        button.growth-toggle.selected {
+          background: var(--primary-color, #03a9f4); border-color: transparent; color: #fff;
+        }
+        .panel { display: flex; flex-direction: column; gap: 12px; }
+        .field { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+        .field label { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
+        .stepper { display: flex; gap: 8px; }
+        .stepper input {
+          flex: 1; min-width: 0; padding: 8px; border-radius: 6px;
+          border: 1px solid var(--divider-color, #e0e0e0);
+          background: var(--card-background-color, #fff);
+          color: var(--primary-text-color, #212121); font-size: 1rem;
+        }
+        button.step-btn {
+          width: 48px; border-radius: 10px; cursor: pointer;
+          border: 1px solid var(--divider-color, #e0e0e0);
+          background: var(--card-background-color, #fff);
+          color: var(--primary-text-color, #212121); font-size: 1.3rem;
+        }
+        button.submit {
+          padding: 12px 14px; border-radius: 8px; cursor: pointer;
+          border: 1px solid transparent; width: 100%;
+          background: var(--primary-color, #03a9f4); color: #fff; font-size: 1rem;
+        }
+        .error { color: var(--error-color, #db4437); font-size: 0.9rem; }
+        .notice { color: var(--primary-text-color, #212121); font-size: 0.9rem; }
+      </style>
+      <ha-card>
+        <div class="content">
+          ${this._config.show_title === false ? "" : `<div class="title">${escapeHtml(title)}</div>`}
+          <button class="growth-toggle ${this._expanded ? "selected" : ""}" aria-label="Log growth">${rulerSvg(34)}</button>
+          ${panel}
+          ${this._error ? `<div class="error">${escapeHtml(this._error)}</div>` : ""}
+          ${this._notice ? `<div class="notice">${escapeHtml(this._notice)}</div>` : ""}
+        </div>
+      </ha-card>
+    `;
+
+    for (const [field] of GROWTH_FIELDS) {
+      const input = root.querySelector(`.growth-${field}`);
+      if (saved[field] !== null && input) {
+        input.value = saved[field];
+      }
+    }
+
+    const toggle = root.querySelector("button.growth-toggle");
+    if (toggle) {
+      toggle.addEventListener("click", () => {
+        this._expanded = !this._expanded;
+        this._notice = "";
+        this._error = "";
+        this._render();
+      });
+    }
+    root.querySelectorAll("button.step-btn").forEach((button) => {
+      button.addEventListener("click", () => {
+        const field = button.dataset.field;
+        const input = root.querySelector(`.growth-${field}`);
+        const current = parseFloat(input.value);
+        const base = Number.isFinite(current) ? current : 0;
+        const next = Math.max(
+          0,
+          Math.round((base + this._step(field) * Number(button.dataset.dir)) * 100) / 100
+        );
+        input.value = String(next);
+      });
+    });
+    const submitButton = root.querySelector("button.submit");
+    if (submitButton) {
+      submitButton.addEventListener("click", () => this._submit());
+    }
+  }
+}
+
+customElements.define("huckleberry-growth-card", HuckleberryGrowthCard);
+
+window.customCards.push({
+  type: "huckleberry-growth-card",
+  name: "Huckleberry Growth",
+  description: "Log weight, height, and head circumference.",
+  preview: true,
+});
