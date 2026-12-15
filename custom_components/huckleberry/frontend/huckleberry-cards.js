@@ -1,6 +1,7 @@
-// Huckleberry feeding card.
-// Toggles nursing tracking per side via the nursing switch entities and
-// logs bottle feeds via the huckleberry.log_bottle service.
+// Huckleberry dashboard cards.
+// Feeding card: toggles nursing per side via the nursing switch entities
+// and logs bottle feeds via huckleberry.log_bottle.
+// Diaper card: logs pee, poo, or both diapers via the log_diaper_* services.
 const BOTTLE_TYPES = [
   ["formula", "Formula"],
   ["breast_milk", "Breast Milk"],
@@ -291,5 +292,228 @@ window.customCards.push({
   type: "huckleberry-feeding-card",
   name: "Huckleberry Feeding",
   description: "Toggle nursing by side and log bottle feeds.",
+  preview: true,
+});
+
+function escapeHtml(text) {
+  return String(text)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+const DIAPER_MODES = [
+  ["pee", "Pee"],
+  ["poo", "Poo"],
+  ["both", "Both"],
+];
+const DIAPER_SIZES = [
+  ["little", "Little"],
+  ["medium", "Medium"],
+  ["big", "Big"],
+];
+const POO_COLORS = ["yellow", "brown", "black", "green", "red", "gray"];
+
+class HuckleberryDiaperCard extends HTMLElement {
+  static getStubConfig() {
+    return { device_id: "" };
+  }
+
+  static getConfigForm() {
+    return {
+      schema: [
+        {
+          name: "device_id",
+          label: "Child device",
+          required: true,
+          selector: { device: { integration: "huckleberry" } },
+        },
+        { name: "name", label: "Name (optional)" },
+      ],
+    };
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._hass = null;
+    this._config = {};
+    this._mode = "pee";
+    this._error = "";
+    this._notice = "";
+    this._render();
+  }
+
+  setConfig(config) {
+    if (!config) {
+      throw new Error("Invalid configuration");
+    }
+    this._config = config;
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  getCardSize() {
+    return 3;
+  }
+
+  async _submit() {
+    this._error = "";
+    this._notice = "";
+    const deviceId = this._config.device_id || "";
+    if (!deviceId) {
+      this._error = "Set the child device in the card configuration.";
+      this._render();
+      return;
+    }
+    const size = this.shadowRoot.querySelector(".size").value;
+    const color = this.shadowRoot.querySelector(".color").value;
+    const labels = { pee: "pee", poo: "poo", both: "pee and poo" };
+    try {
+      if (this._mode === "pee") {
+        await this._hass.callService("huckleberry", "log_diaper_pee", {
+          device_id: deviceId,
+          pee_amount: size,
+        });
+      } else if (this._mode === "poo") {
+        await this._hass.callService("huckleberry", "log_diaper_poo", {
+          device_id: deviceId,
+          poo_amount: size,
+          color,
+        });
+      } else {
+        await this._hass.callService("huckleberry", "log_diaper_both", {
+          device_id: deviceId,
+          pee_amount: size,
+          poo_amount: size,
+          color,
+        });
+      }
+      this._notice = `Logged ${labels[this._mode]} diaper`;
+    } catch (err) {
+      this._error = `Could not log diaper: ${err.message || err}`;
+    }
+    this._render();
+  }
+
+  _render() {
+    const root = this.shadowRoot;
+    if (!root) {
+      return;
+    }
+    const sizeInput = root.querySelector(".size");
+    const colorInput = root.querySelector(".color");
+    const savedSize = sizeInput ? sizeInput.value : null;
+    const savedColor = colorInput ? colorInput.value : null;
+
+    const deviceId = this._config.device_id || "";
+    const title =
+      this._config.name ||
+      (deviceId &&
+        this._hass &&
+        this._hass.devices &&
+        this._hass.devices[deviceId]
+          ? this._hass.devices[deviceId].name
+          : null) ||
+      "Diaper";
+
+    root.innerHTML = `
+      <style>
+        :host { display: block; }
+        ha-card { overflow: hidden; }
+        .content { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+        .title { font-size: 1.1rem; font-weight: 500; }
+        .row { display: flex; gap: 8px; }
+        button.mode {
+          flex: 1; padding: 10px 8px; border-radius: 8px; cursor: pointer;
+          border: 1px solid var(--divider-color, #e0e0e0);
+          background: var(--card-background-color, #fff);
+          color: var(--primary-text-color, #212121); font-size: 1rem;
+        }
+        button.mode.selected {
+          background: var(--primary-color, #03a9f4); color: #fff; border-color: transparent;
+        }
+        .fields { display: flex; gap: 8px; flex-wrap: wrap; }
+        .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 120px; }
+        .field label { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
+        .field select {
+          padding: 8px; border-radius: 6px; border: 1px solid var(--divider-color, #e0e0e0);
+          background: var(--card-background-color, #fff);
+          color: var(--primary-text-color, #212121); font-size: 1rem;
+        }
+        .field select:disabled { opacity: 0.5; }
+        button.submit {
+          padding: 12px 14px; border-radius: 8px; cursor: pointer;
+          border: 1px solid transparent;
+          background: var(--primary-color, #03a9f4); color: #fff; font-size: 1rem;
+        }
+        .error { color: var(--error-color, #db4437); font-size: 0.9rem; }
+        .notice { color: var(--primary-text-color, #212121); font-size: 0.9rem; }
+      </style>
+      <ha-card>
+        <div class="content">
+          <div class="title">${escapeHtml(title)}</div>
+          <div class="row">
+            ${DIAPER_MODES.map(
+              ([value, label]) =>
+                `<button class="mode ${this._mode === value ? "selected" : ""}" data-mode="${value}">${label}</button>`
+            ).join("")}
+          </div>
+          <div class="fields">
+            <div class="field">
+              <label>Size</label>
+              <select class="size">
+                ${DIAPER_SIZES.map(([value, label]) => `<option value="${value}"${value === "medium" ? " selected" : ""}>${label}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field">
+              <label>Colour</label>
+              <select class="color" ${this._mode === "pee" ? "disabled" : ""}>
+                ${POO_COLORS.map(
+                  (value) => `<option value="${value}">${value[0].toUpperCase()}${value.slice(1)}</option>`
+                ).join("")}
+              </select>
+            </div>
+          </div>
+          <button class="submit">Log diaper</button>
+          ${this._error ? `<div class="error">${escapeHtml(this._error)}</div>` : ""}
+          ${this._notice ? `<div class="notice">${escapeHtml(this._notice)}</div>` : ""}
+        </div>
+      </ha-card>
+    `;
+
+    if (savedSize !== null) {
+      root.querySelector(".size").value = savedSize;
+    }
+    if (savedColor !== null) {
+      root.querySelector(".color").value = savedColor;
+    }
+
+    root.querySelectorAll("button.mode").forEach((button) => {
+      button.addEventListener("click", () => {
+        this._mode = button.dataset.mode;
+        this._notice = "";
+        this._error = "";
+        this._render();
+      });
+    });
+    const submitButton = root.querySelector("button.submit");
+    if (submitButton) {
+      submitButton.addEventListener("click", () => this._submit());
+    }
+  }
+}
+
+customElements.define("huckleberry-diaper-card", HuckleberryDiaperCard);
+
+window.customCards.push({
+  type: "huckleberry-diaper-card",
+  name: "Huckleberry Diaper",
+  description: "Log a pee, poo, or both diaper with size and colour.",
   preview: true,
 });

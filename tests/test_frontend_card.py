@@ -37,4 +37,5 @@ async def test_feeding_card_is_served(
     assert response.status == 200
     content = await response.text()
     assert "huckleberry-feeding-card" in content
+    assert "huckleberry-diaper-card" in content
     assert "customElements.define" in content
