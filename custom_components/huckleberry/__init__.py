@@ -6,10 +6,13 @@ import inspect
 import logging
 import math
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Final, Literal, TypedDict, cast, get_args
 
 import probatio as vol
 from aiohttp import ClientError
+from homeassistant.components import frontend
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_DEVICE_ID, Platform
 from homeassistant.core import HomeAssistant, ServiceCall
@@ -18,6 +21,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 from huckleberry_api import HuckleberryAPI
@@ -52,6 +56,8 @@ from .models import HuckleberryChildProfile, HuckleberryChildState
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: Final[list[Platform]] = [Platform.SWITCH, Platform.SENSOR, Platform.CALENDAR]
+FRONTEND_CARD_FILENAME: Final = "huckleberry-feeding-card.js"
+FRONTEND_CARD_URL_PATH: Final = f"/{FRONTEND_CARD_FILENAME}"
 SERVICE_CHILD_SCHEMA: Final = vol.Schema(
     {
         vol.Required(CONF_DEVICE_ID): cv.string,
@@ -539,9 +545,35 @@ SERVICE_LOG_ACTIVITY_SCHEMA: Final = _service_schema(_ACTIVITY_FIELDS, _START_TI
 SERVICE_LOG_SOLIDS_SCHEMA: Final = _service_schema(_SOLIDS_FIELDS, _START_TIME_FIELDS)
 
 
+async def _async_register_frontend_card(hass: HomeAssistant) -> None:
+    """Serve the Lovelace feeding card and register it with the frontend."""
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    if domain_data.get("frontend_card_registered") or hass.http is None:
+        return
+
+    card_path = Path(__file__).parent / "frontend" / FRONTEND_CARD_FILENAME
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(FRONTEND_CARD_URL_PATH, str(card_path), cache_headers=False)]
+    )
+    # The frontend component creates this registry during its own setup.
+    # It is loaded before config entries in a running instance, so by the
+    # time an entry is set up the URL can be registered for autoloading.
+    # The file is served either way and can be added as a resource manually.
+    if frontend.DATA_EXTRA_MODULE_URL in hass.data:
+        frontend.add_extra_js_url(hass, FRONTEND_CARD_URL_PATH)
+    domain_data["frontend_card_registered"] = True
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up the component and serve the Lovelace card."""
+    await _async_register_frontend_card(hass)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Huckleberry from a config entry."""
     hass.data.setdefault(DOMAIN, {})
+    await _async_register_frontend_card(hass)
 
     api = HuckleberryAPI(
         email=entry.data["email"],
