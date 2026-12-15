@@ -7,6 +7,12 @@ const BOTTLE_TYPES = [
   ["breast_milk", "Breast Milk"],
 ];
 const BOTTLE_UNITS = ["ml", "oz"];
+const playSvg = (size) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>`;
+const pauseSvg = (size) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>`;
+const bottleSvg = (size) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2h6" /><path d="M10 2v3.5c0 .6-.2 1.1-.6 1.5C8.2 8.2 7.5 9.4 7.5 11v8c0 1.7 1.3 3 3 3h3c1.7 0 3-1.3 3-3v-8c0-1.6-.7-2.8-1.9-4-.4-.4-.6-.9-.6-1.5V2" /><path d="M7.5 15h9" /></svg>`;
 
 class HuckleberryFeedingCard extends HTMLElement {
   static getStubConfig() {
@@ -196,11 +202,12 @@ class HuckleberryFeedingCard extends HTMLElement {
           : null) ||
       "Feeding";
 
-    const sideButton = (label, entityId, isOn) => {
-      if (!entityId) {
-        return `<button class="side" disabled aria-label="${label}">${label}</button>`;
-      }
-      return `<button class="side ${isOn ? "on" : ""}" data-entity="${entityId}" data-on="${isOn ? "true" : "false"}" aria-label="${label}">${label}</button>`;
+    const sideCell = (label, entityId, isOn) => {
+      const icon = isOn ? pauseSvg(26) : playSvg(26);
+      const button = entityId
+        ? `<button class="circ ${isOn ? "on" : ""}" data-entity="${entityId}" data-on="${isOn ? "true" : "false"}" aria-label="${label}">${icon}</button>`
+        : `<button class="circ" disabled aria-label="${label}">${icon}</button>`;
+      return `<div class="cell">${button}<span class="clabel">${label}</span></div>`;
     };
 
     const radioGroup = (group, options, current) => `
@@ -238,17 +245,20 @@ class HuckleberryFeedingCard extends HTMLElement {
         ha-card { overflow: hidden; }
         .content { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
         .title { font-size: 1.1rem; font-weight: 500; }
-        .row { display: flex; gap: 12px; justify-content: space-around; }
-        button.side {
-          width: 88px; height: 88px; border-radius: 50%; cursor: pointer;
+        .circles { display: flex; justify-content: space-around; }
+        .cell { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--primary-text-color, #212121); }
+        button.circ {
+          width: 68px; height: 68px; border-radius: 50%; cursor: pointer;
           border: 1px solid var(--divider-color, #e0e0e0);
           background: var(--card-background-color, #fff);
-          color: var(--primary-text-color, #212121); font-size: 1rem;
+          color: var(--primary-text-color, #212121);
+          display: flex; align-items: center; justify-content: center;
         }
-        button.side.on {
+        button.circ.on {
           background: var(--primary-color, #03a9f4); color: #fff; border-color: transparent;
         }
-        button.side:disabled { opacity: 0.5; cursor: default; }
+        button.circ:disabled { opacity: 0.5; cursor: default; }
+        .clabel { font-size: 0.95rem; }
         .bottle { display: flex; flex-direction: column; gap: 12px; }
         .field { display: flex; flex-direction: column; gap: 4px; width: 100%; }
         .field label { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
@@ -278,10 +288,10 @@ class HuckleberryFeedingCard extends HTMLElement {
       <ha-card>
         <div class="content">
           ${this._config.show_title === false ? "" : `<div class="title">${this._escape(title)}</div>`}
-          <div class="row">
-            ${sideButton("Left", entities.left, leftOn)}
-            ${sideButton("Right", entities.right, rightOn)}
-            <button class="side bottle-toggle ${this._bottleOpen ? "on" : ""}" aria-label="Bottle">Bottle</button>
+          <div class="circles">
+            ${sideCell("Left", entities.left, leftOn)}
+            ${sideCell("Right", entities.right, rightOn)}
+            <div class="cell"><button class="circ bottle-toggle ${this._bottleOpen ? "on" : ""}" aria-label="Bottle">${bottleSvg(28)}</button><span class="clabel">Bottle</span></div>
           </div>
           ${bottlePanel}
           ${this._error ? `<div class="error">${this._escape(this._error)}</div>` : ""}
@@ -297,7 +307,7 @@ class HuckleberryFeedingCard extends HTMLElement {
       }
     }
 
-    root.querySelectorAll("button.side[data-entity]").forEach((button) => {
+    root.querySelectorAll("button.circ[data-entity]").forEach((button) => {
       button.addEventListener("click", () => {
         this._toggleSide(button.dataset.entity, button.dataset.on !== "true");
       });
