@@ -66,8 +66,47 @@ class HuckleberryFeedingCard extends HTMLElement {
     this._bottleType = "formula";
     this._bottleUnits = "ml";
     this._elapsedTimer = null;
-    this._localStarts = { left: null, right: null };
+    this._localStarts = { left: this._storedStart("left"), right: this._storedStart("right") };
     this._render();
+  }
+
+  _storageKey(side) {
+    return `huckleberry-feeding:${this._deviceId() || "unknown"}:${side}`;
+  }
+
+  _storedStart(side) {
+    try {
+      const value = window.localStorage.getItem(this._storageKey(side));
+      const parsed = value ? parseInt(value, 10) : null;
+      return Number.isFinite(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  _storeStart(side, startedAt) {
+    try {
+      window.localStorage.setItem(this._storageKey(side), String(startedAt));
+    } catch {
+      // Storage can be unavailable in some webviews; the in-memory
+      // start still drives the clock for this page load.
+    }
+  }
+
+  _clearStoredStart(side) {
+    try {
+      window.localStorage.removeItem(this._storageKey(side));
+    } catch {
+      // See _storeStart.
+    }
+  }
+
+  _loadStoredStarts() {
+    for (const side of ["left", "right"]) {
+      if (!this._localStarts[side]) {
+        this._localStarts[side] = this._storedStart(side);
+      }
+    }
   }
 
   connectedCallback() {
@@ -96,6 +135,7 @@ class HuckleberryFeedingCard extends HTMLElement {
       throw new Error("Invalid configuration");
     }
     this._config = config;
+    this._loadStoredStarts();
     this._render();
   }
 
@@ -103,16 +143,19 @@ class HuckleberryFeedingCard extends HTMLElement {
     this._hass = hass;
     this._ensureElapsedTimer();
     // Remember when each side switched on, as a fallback start time if
-    // the nursing sensor or its start attribute is unavailable.
+    // the nursing sensor or its start attribute is unavailable. Persisted
+    // per side so the clock survives the app webview reloading.
     const entities = this._entities();
     for (const side of ["left", "right"]) {
       const state = this._state(entities[side]);
       if (state && state.state === "on") {
         if (!this._localStarts[side]) {
-          this._localStarts[side] = Date.now();
+          this._localStarts[side] = this._storedStart(side) ?? Date.now();
+          this._storeStart(side, this._localStarts[side]);
         }
       } else {
         this._localStarts[side] = null;
+        this._clearStoredStart(side);
       }
     }
     this._render();
@@ -240,15 +283,40 @@ class HuckleberryFeedingCard extends HTMLElement {
     return "Off";
   }
 
-  async _toggleSide(entityId, turnOn) {
+  async _toggleSide(side, entityId, isOn) {
     this._error = "";
     this._notice = "";
     try {
-      await this._hass.callService("switch", turnOn ? "turn_on" : "turn_off", {
-        entity_id: entityId,
-      });
+      if (isOn) {
+        await this._hass.callService("switch", "turn_off", {
+          entity_id: entityId,
+        });
+        return;
+      }
+      // Starting the other side while a session is live switches sides
+      // directly. The switch turn_on call alone is ignored by the API
+      // in that state, as it is when the session is paused.
+      const entities = this._entities();
+      const otherSide = side === "left" ? "right" : "left";
+      const otherState = this._state(entities[otherSide]);
+      const deviceId = this._deviceId();
+      const sensor = this._state(this._sensorEntityId());
+      if (otherState && otherState.state === "on" && deviceId) {
+        await this._hass.callService("huckleberry", "switch_nursing_side", {
+          device_id: deviceId,
+        });
+      } else if (sensor && sensor.state === "paused" && deviceId) {
+        await this._hass.callService("huckleberry", "resume_nursing", {
+          device_id: deviceId,
+          side,
+        });
+      } else {
+        await this._hass.callService("switch", "turn_on", {
+          entity_id: entityId,
+        });
+      }
     } catch (err) {
-      this._error = `Could not ${turnOn ? "start" : "stop"} nursing: ${err.message || err}`;
+      this._error = `Could not ${isOn ? "stop" : "start"} nursing: ${err.message || err}`;
     }
     this._render();
   }
@@ -323,7 +391,7 @@ class HuckleberryFeedingCard extends HTMLElement {
     const tile = (side, label, entityId, isOn) => {
       const icon = isOn ? pauseSvg(20) : playSvg(20);
       const button = entityId
-        ? `<button class="tbtn ${isOn ? "on" : ""}" data-entity="${entityId}" data-on="${isOn ? "true" : "false"}" aria-label="${label}">${icon}</button>`
+        ? `<button class="tbtn ${isOn ? "on" : ""}" data-entity="${entityId}" data-on="${isOn ? "true" : "false"}" data-side="${side}" aria-label="${label}">${icon}</button>`
         : `<button class="tbtn" disabled aria-label="${label}">${icon}</button>`;
       return `
         <div class="tile ${isOn ? "on" : ""}">
@@ -458,7 +526,11 @@ class HuckleberryFeedingCard extends HTMLElement {
 
     root.querySelectorAll("button.tbtn[data-entity]").forEach((button) => {
       button.addEventListener("click", () => {
-        this._toggleSide(button.dataset.entity, button.dataset.on !== "true");
+        this._toggleSide(
+          button.dataset.side,
+          button.dataset.entity,
+          button.dataset.on === "true"
+        );
       });
     });
     const bottleToggle = root.querySelector("button.bottle-toggle");
