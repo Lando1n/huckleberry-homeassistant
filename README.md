@@ -49,9 +49,14 @@ The badge at the top of this page opens the repository in your Marketplace. On H
 4. Enter your Huckleberry account email and password
 5. Click Submit
 
-## Dashboard Card
+## Dashboard Cards
 
-The integration ships two Lovelace cards: Huckleberry Feeding and Huckleberry Diaper. See [Dashboard cards](docs/dashboard-cards.md) for the feeding and diaper card setup and YAML examples.
+The integration ships two Lovelace cards:
+
+| Card | What it does | Docs |
+| --- | --- | --- |
+| Huckleberry Feeding | Toggle nursing per side, log bottle feeds | [Feeding card](docs/feeding-card.md) |
+| Huckleberry Diaper | Log pee, poo, or both diapers with size and colour | [Diaper card](docs/diaper-card.md) |
 
 ## Entities Created
 
