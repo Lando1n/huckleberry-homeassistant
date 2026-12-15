@@ -249,8 +249,8 @@ class HuckleberryFeedingCard extends HTMLElement {
           background: var(--primary-color, #03a9f4); color: #fff; border-color: transparent;
         }
         button.side:disabled { opacity: 0.5; cursor: default; }
-        .bottle { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
-        .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 90px; }
+        .bottle { display: flex; flex-direction: column; gap: 12px; }
+        .field { display: flex; flex-direction: column; gap: 4px; width: 100%; }
         .field label { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
         .field input {
           padding: 8px; border-radius: 6px; border: 1px solid var(--divider-color, #e0e0e0);
