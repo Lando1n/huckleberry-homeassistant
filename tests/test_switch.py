@@ -1,17 +1,17 @@
 """Test Huckleberry switches."""
 from unittest.mock import patch
 
-from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, STATE_ON, STATE_OFF
-from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from custom_components.huckleberry.const import DOMAIN
+from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, STATE_OFF, STATE_ON
+from homeassistant.core import HomeAssistant
 from huckleberry_api.firebase_types import (
     FirebaseFeedDocumentData,
     FirebaseFeedTimerData,
     FirebaseSleepDocumentData,
     FirebaseSleepTimerData,
 )
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
 
 async def test_switches(hass: HomeAssistant, mock_huckleberry_api):
     """Test switches."""

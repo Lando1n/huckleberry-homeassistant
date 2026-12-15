@@ -5,7 +5,6 @@ import logging
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.components.switch import SwitchEntity
-
 from huckleberry_api import HuckleberryAPI
 
 from .. import HuckleberryDataUpdateCoordinator
@@ -39,11 +38,11 @@ class HuckleberrySleepSensor(HuckleberryBaseEntity, SensorEntity):
 
     _attr_icon = "mdi:sleep"
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = list(TIMER_STATE_OPTIONS)
     _attr_translation_key = "sleep"
 
     def __init__(self, coordinator: HuckleberryDataUpdateCoordinator, child: HuckleberryChildProfile) -> None:
         super().__init__(coordinator, child)
+        self._attr_options = list(TIMER_STATE_OPTIONS)
         self._attr_unique_id = f"{self.child_uid}_sleep"
 
     @property

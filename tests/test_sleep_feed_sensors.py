@@ -1,11 +1,10 @@
 """Test Huckleberry sleep and nursing sensors."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import patch
 
+from custom_components.huckleberry.const import DOMAIN
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from huckleberry_api.firebase_types import (
     FirebaseFeedDocumentData,
     FirebaseFeedTimerData,
@@ -13,8 +12,7 @@ from huckleberry_api.firebase_types import (
     FirebaseSleepTimerData,
     FirebaseTimestamp,
 )
-
-from custom_components.huckleberry.const import DOMAIN
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 
 async def test_sleep_feed_sensors(hass: HomeAssistant, mock_huckleberry_api):
@@ -64,14 +62,14 @@ async def test_sleep_feed_sensors(hass: HomeAssistant, mock_huckleberry_api):
     state = hass.states.get("sensor.test_child_sleep")
     assert state is not None
     assert state.state == "active"
-    assert state.attributes.get("current_start") == datetime.fromtimestamp(1700000000, tz=timezone.utc).isoformat()
+    assert state.attributes.get("current_start") == datetime.fromtimestamp(1700000000, tz=UTC).isoformat()
 
     # Check nursing sensor.
     state = hass.states.get("sensor.test_child_nursing")
     assert state is not None
     assert state.state == "active"
     assert state.attributes.get("current_last_side") == "Left"
-    assert state.attributes.get("current_start") == datetime.fromtimestamp(1700000100, tz=timezone.utc).isoformat()
+    assert state.attributes.get("current_start") == datetime.fromtimestamp(1700000100, tz=UTC).isoformat()
 
     # Simulate Paused
     coordinator._realtime_data["child_1"].sleep_status = FirebaseSleepDocumentData(
@@ -91,8 +89,8 @@ async def test_sleep_feed_sensors(hass: HomeAssistant, mock_huckleberry_api):
 
     state = hass.states.get("sensor.test_child_sleep")
     assert state.state == "paused"
-    assert state.attributes.get("current_start") == datetime.fromtimestamp(1700000000, tz=timezone.utc).isoformat()
-    assert state.attributes.get("current_end") == datetime.fromtimestamp(1700000300, tz=timezone.utc).isoformat()
+    assert state.attributes.get("current_start") == datetime.fromtimestamp(1700000000, tz=UTC).isoformat()
+    assert state.attributes.get("current_end") == datetime.fromtimestamp(1700000300, tz=UTC).isoformat()
 
     state = hass.states.get("sensor.test_child_nursing")
     assert state.state == "paused"

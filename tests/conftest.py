@@ -5,7 +5,6 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from huckleberry_api.firebase_types import (
     FirebaseChildDocument,
     FirebaseCustomFoodTypeDocument,

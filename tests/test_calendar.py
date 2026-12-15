@@ -1,11 +1,20 @@
 """Test calendar platform."""
-import pytest
 from datetime import datetime, timedelta
-from unittest.mock import MagicMock, AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 from zoneinfo import ZoneInfo
 
+import pytest
+from custom_components.huckleberry.calendar import HuckleberryCalendar
+from custom_components.huckleberry.features.calendar_events import (
+    build_activity_events,
+    build_diaper_events,
+    build_feed_events,
+    build_health_events,
+    build_pump_events,
+    build_sleep_events,
+)
+from custom_components.huckleberry.models import HuckleberryChildProfile
 from homeassistant.util import dt as dt_util
-
 from huckleberry_api.firebase_types import (
     FirebaseActivityIntervalData,
     FirebaseBottleFeedIntervalData,
@@ -25,17 +34,6 @@ from huckleberry_api.firebase_types import (
     FirebaseUserChildRef,
     SolidsFoodEntry,
 )
-
-from custom_components.huckleberry.calendar import HuckleberryCalendar
-from custom_components.huckleberry.features.calendar_events import (
-    build_activity_events,
-    build_diaper_events,
-    build_feed_events,
-    build_health_events,
-    build_pump_events,
-    build_sleep_events,
-)
-from custom_components.huckleberry.models import HuckleberryChildProfile
 
 
 def _make_profile(uid: str = "test_child_uid", name: str = "Test Baby") -> HuckleberryChildProfile:

@@ -1,9 +1,9 @@
 """Test activity sensors."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 import pytest
-
+from custom_components.huckleberry.const import DOMAIN
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -16,8 +16,6 @@ from huckleberry_api.firebase_types import (
     FirebaseLastActivityData,
 )
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-from custom_components.huckleberry.const import DOMAIN
 
 LAST_ACTIVITY_ENTITIES = {
     "bath": "sensor.test_child_bath",
@@ -33,7 +31,7 @@ LAST_ACTIVITY_ENTITIES = {
 
 def _expected_time(timestamp: int) -> str:
     """Return the Home Assistant timestamp string for a unix timestamp."""
-    return datetime.fromtimestamp(timestamp, tz=timezone.utc).isoformat()
+    return datetime.fromtimestamp(timestamp, tz=UTC).isoformat()
 
 
 @pytest.fixture

@@ -9,7 +9,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
-
 from huckleberry_api import HuckleberryAPI
 
 from . import HuckleberryDataUpdateCoordinator, HuckleberryEntryData
@@ -92,7 +91,7 @@ class HuckleberryCalendar(HuckleberryBaseEntity, CalendarEntity):
                 self.child_uid, start_date, end_date
             )
             events.extend(build_sleep_events(sleep_intervals))
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - one failing event source must not drop the calendar
             _LOGGER.error("Error fetching sleep events: %s", err)
 
         try:
@@ -102,7 +101,7 @@ class HuckleberryCalendar(HuckleberryBaseEntity, CalendarEntity):
             feed_events, bottle_events = build_feed_events(feed_intervals)
             events.extend(feed_events)
             events.extend(bottle_events)
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - one failing event source must not drop the calendar
             _LOGGER.error("Error fetching feed events: %s", err)
 
         try:
@@ -110,7 +109,7 @@ class HuckleberryCalendar(HuckleberryBaseEntity, CalendarEntity):
                 self.child_uid, start_date, end_date
             )
             events.extend(build_diaper_events(diaper_intervals))
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - one failing event source must not drop the calendar
             _LOGGER.error("Error fetching diaper events: %s", err)
 
         try:
@@ -118,7 +117,7 @@ class HuckleberryCalendar(HuckleberryBaseEntity, CalendarEntity):
                 self.child_uid, start_date, end_date
             )
             events.extend(build_health_events(health_entries))
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - one failing event source must not drop the calendar
             _LOGGER.error("Error fetching health events: %s", err)
 
         try:
@@ -126,7 +125,7 @@ class HuckleberryCalendar(HuckleberryBaseEntity, CalendarEntity):
                 self.child_uid, start_date, end_date
             )
             events.extend(build_pump_events(pump_intervals))
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - one failing event source must not drop the calendar
             _LOGGER.error("Error fetching pump events: %s", err)
 
         try:
@@ -134,7 +133,7 @@ class HuckleberryCalendar(HuckleberryBaseEntity, CalendarEntity):
                 self.child_uid, start_date, end_date
             )
             events.extend(build_activity_events(activity_intervals))
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - one failing event source must not drop the calendar
             _LOGGER.error("Error fetching activity events: %s", err)
 
         events.sort(key=lambda e: e.start)

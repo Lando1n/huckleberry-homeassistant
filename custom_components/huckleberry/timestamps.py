@@ -1,10 +1,10 @@
 """Timestamp helpers for Huckleberry entities."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
-def _normalize_unix_timestamp(value: int | float) -> float:
+def _normalize_unix_timestamp(value: float) -> float:
     """Return a unix timestamp in seconds.
 
     Firebase payloads in this integration mix seconds-based and milliseconds-based
@@ -16,14 +16,14 @@ def _normalize_unix_timestamp(value: int | float) -> float:
     return timestamp
 
 
-def as_datetime(value: int | float | None) -> datetime | None:
+def as_datetime(value: float | None) -> datetime | None:
     """Convert a unix timestamp to a UTC datetime."""
     if value is None:
         return None
-    return datetime.fromtimestamp(_normalize_unix_timestamp(value), tz=timezone.utc)
+    return datetime.fromtimestamp(_normalize_unix_timestamp(value), tz=UTC)
 
 
-def as_iso8601_datetime(value: int | float | None) -> str | None:
+def as_iso8601_datetime(value: float | None) -> str | None:
     """Convert a unix timestamp to an ISO 8601 string in UTC."""
     date_value = as_datetime(value)
     if date_value is None:
@@ -31,7 +31,7 @@ def as_iso8601_datetime(value: int | float | None) -> str | None:
     return date_value.isoformat()
 
 
-def as_iso8601_duration(value: int | float | None) -> str | None:
+def as_iso8601_duration(value: float | None) -> str | None:
     """Convert a duration in seconds to an ISO 8601 duration string (e.g. ``P1DT2H3M4S``)."""
     if value is None:
         return None

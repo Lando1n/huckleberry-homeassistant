@@ -10,7 +10,6 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.entity_registry import RegistryEntryDisabler
-
 from huckleberry_api.firebase_types import (
     ActivityMode,
     FirebaseActivityDocumentData,
@@ -216,7 +215,6 @@ class HuckleberryActivityTimerSensor(HuckleberryBaseEntity, SensorEntity):
 
     _attr_icon = "mdi:timer"
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = list(TIMER_STATE_OPTIONS)
     _attr_entity_registry_enabled_default = True
     _attr_translation_key = "activity"
 
@@ -227,6 +225,7 @@ class HuckleberryActivityTimerSensor(HuckleberryBaseEntity, SensorEntity):
     ) -> None:
         super().__init__(coordinator, child)
         self._attr_unique_id = f"{self.child_uid}_activity"
+        self._attr_options = list(TIMER_STATE_OPTIONS)
 
     @property
     def native_value(self) -> str | None:
@@ -319,10 +318,7 @@ def setup_activity_sensor_activation(
                 continue
             if registry_entry.disabled_by is RegistryEntryDisabler.INTEGRATION:
                 registry.async_update_entity(entity_id, disabled_by=None)
-            elif registry_entry.disabled_by is not None:
-                handled_modes.add(mode_key)
-                continue
-            elif hass.states.get(entity_id) is not None:
+            elif registry_entry.disabled_by is not None or hass.states.get(entity_id) is not None:
                 handled_modes.add(mode_key)
                 continue
             else:

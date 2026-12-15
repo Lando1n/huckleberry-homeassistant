@@ -12,20 +12,18 @@ The root cause was in the py-huckleberry-api library where it was using
 """
 from unittest.mock import patch
 
-from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, STATE_ON, STATE_OFF
+from custom_components.huckleberry.const import DOMAIN
+from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from huckleberry_api.firebase_types import (
     FirebaseFeedDocumentData,
     FirebaseFeedTimerData,
     FirebaseSleepDocumentData,
     FirebaseSleepTimerData,
 )
-
-from custom_components.huckleberry.const import DOMAIN
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 
 async def test_multiple_children_all_entities_created(
@@ -85,8 +83,11 @@ async def test_multiple_children_devices_created(
 
     # Verify devices created for each child
     device_reg = dr.async_get(hass)
-    devices = [d for d in device_reg.devices.values()
-               if any(identifier[0] == DOMAIN for identifier in d.identifiers)]
+    devices = [
+        device
+        for device in dr.async_entries_for_config_entry(device_reg, entry.entry_id)
+        if any(identifier[0] == DOMAIN for identifier in device.identifiers)
+    ]
     assert len(devices) == 3
 
     # Verify device identifiers match child UIDs

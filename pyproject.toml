@@ -3,7 +3,7 @@ name = "huckleberry-homeassistant"
 version = "0.6.2"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.14.2"
 dependencies = [
     "huckleberry-api==0.5.2",
 ]
@@ -11,11 +11,11 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=8.0.2",
-    "pytest-homeassistant-custom-component>=0.13.109",
-    "ruff>=0.15.0",
+    "pytest-homeassistant-custom-component>=0.13.375",
+    "ruff>=0.17.7",
     "towncrier>=26.9.0",
-    "ty>=0.0.21",
-    "tzdata>=2025.2",
+    "ty>=1.4.0",
+    "tzdata>=2026.6",
 ]
 
 [tool.ruff]
@@ -55,6 +55,12 @@ include = ["custom_components/huckleberry"]
 
 [tool.ty.environment]
 python-version = "3.14"
+
+[tool.ty.rules]
+# Home Assistant declares these entity attributes as `cached_property`, which ty
+# models as writable. Overriding them with a read-only `property` is how these
+# entities expose coordinator state, so the rule flags every one of them.
+incompatible-property-override = "ignore"
 
 [tool.ty.terminal]
 output-format = "concise"

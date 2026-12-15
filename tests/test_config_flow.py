@@ -1,10 +1,12 @@
 """Test Huckleberry config flow."""
-from unittest.mock import patch, AsyncMock
+from unittest.mock import AsyncMock, patch
+
 import aiohttp
+from custom_components.huckleberry.const import DOMAIN
 from homeassistant import config_entries, data_entry_flow
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
-from custom_components.huckleberry.const import DOMAIN
+
 
 async def test_flow_user_init(hass: HomeAssistant):
     """Test the initialization of the form in the user step."""

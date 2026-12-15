@@ -1,13 +1,13 @@
+import logging
+import os
+import socket
 from unittest.mock import patch
 
 import aiohttp
-import os
-import logging
-import socket
 import pytest
 import pytest_socket
-from homeassistant.core import HomeAssistant
 from custom_components.huckleberry.const import DOMAIN
+from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 _LOGGER = logging.getLogger(__name__)

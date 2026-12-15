@@ -1,9 +1,9 @@
 """Test the last solid food meal sensor."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 import pytest
-
+from custom_components.huckleberry.const import DOMAIN
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -14,8 +14,6 @@ from huckleberry_api.firebase_types import (
     SolidsFoodEntry,
 )
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-from custom_components.huckleberry.const import DOMAIN
 
 
 @pytest.fixture
@@ -53,7 +51,7 @@ async def test_solids_sensor(hass: HomeAssistant, solids_feed_callback, reaction
 
     state = hass.states.get("sensor.first_child_solids")
     assert state is not None
-    expected_time = datetime.fromtimestamp(1700000000, tz=timezone.utc).isoformat()
+    expected_time = datetime.fromtimestamp(1700000000, tz=UTC).isoformat()
     assert state.state == expected_time
     assert state.attributes["device_class"] == "timestamp"
     assert state.attributes["time"] == expected_time
@@ -78,7 +76,7 @@ async def test_solids_sensor(hass: HomeAssistant, solids_feed_callback, reaction
     await hass.async_block_till_done()
     state = hass.states.get("sensor.first_child_solids")
     assert state is not None
-    assert state.state == datetime.fromtimestamp(1700001000, tz=timezone.utc).isoformat()
+    assert state.state == datetime.fromtimestamp(1700001000, tz=UTC).isoformat()
     for attribute in ("foods", "notes", "reaction"):
         assert attribute not in state.attributes
 

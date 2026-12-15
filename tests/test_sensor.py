@@ -1,15 +1,12 @@
 """Test Huckleberry sensors."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
-
+from custom_components.huckleberry.const import DOMAIN
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-from custom_components.huckleberry.const import DOMAIN
 from huckleberry_api.firebase_types import (
     FirebaseChildDocument,
     FirebaseChildSweetspot,
@@ -28,6 +25,7 @@ from huckleberry_api.firebase_types import (
     FirebasePumpDocumentData,
     FirebasePumpPrefs,
 )
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 
 async def test_sensors(hass: HomeAssistant, mock_huckleberry_api):
@@ -100,7 +98,7 @@ async def test_sensors(hass: HomeAssistant, mock_huckleberry_api):
 
     # Check growth sensor
     sensor_state = hass.states.get("sensor.test_child_growth")
-    expected_date = datetime.fromtimestamp(1234567890, tz=timezone.utc).isoformat()
+    expected_date = datetime.fromtimestamp(1234567890, tz=UTC).isoformat()
     assert sensor_state.state == expected_date
     assert sensor_state.attributes["weight"] == 10.5
     assert sensor_state.attributes["height"] == 75.0
@@ -110,12 +108,12 @@ async def test_sensors(hass: HomeAssistant, mock_huckleberry_api):
     assert sensor_state is not None
     assert sensor_state.state == expected_date
     assert sensor_state.attributes["type"] == "Pee"
-    assert sensor_state.attributes["time"] == datetime.fromtimestamp(1234567890, tz=timezone.utc).isoformat()
+    assert sensor_state.attributes["time"] == datetime.fromtimestamp(1234567890, tz=UTC).isoformat()
 
     # Check potty sensor
     sensor_state = hass.states.get("sensor.test_child_potty")
     assert sensor_state is not None
-    assert sensor_state.state == datetime.fromtimestamp(1234567990, tz=timezone.utc).isoformat()
+    assert sensor_state.state == datetime.fromtimestamp(1234567990, tz=UTC).isoformat()
     assert sensor_state.attributes["type"] == "Poo"
 
 async def test_bottle_sensor(hass: HomeAssistant, mock_huckleberry_api):
@@ -159,11 +157,11 @@ async def test_bottle_sensor(hass: HomeAssistant, mock_huckleberry_api):
     # Check bottle sensor
     sensor_state = hass.states.get("sensor.test_child_bottle")
     assert sensor_state is not None
-    assert sensor_state.state == datetime.fromtimestamp(1234567890, tz=timezone.utc).isoformat()
+    assert sensor_state.state == datetime.fromtimestamp(1234567890, tz=UTC).isoformat()
     assert sensor_state.attributes["amount"] == 120.0
     assert sensor_state.attributes["units"] == "ml"
     assert sensor_state.attributes["type"] == "Formula"
-    assert sensor_state.attributes["time"] == datetime.fromtimestamp(1234567890, tz=timezone.utc).isoformat()
+    assert sensor_state.attributes["time"] == datetime.fromtimestamp(1234567890, tz=UTC).isoformat()
 
 
 @pytest.mark.parametrize("multientry_key", [None, "medication-batch-entry"])
@@ -213,7 +211,7 @@ async def test_medication_sensor(hass: HomeAssistant, mock_huckleberry_api, mult
 
     sensor_state = hass.states.get("sensor.test_child_medication")
     assert sensor_state is not None
-    assert sensor_state.state == datetime.fromtimestamp(1234567890, tz=timezone.utc).isoformat()
+    assert sensor_state.state == datetime.fromtimestamp(1234567890, tz=UTC).isoformat()
     assert sensor_state.attributes["medication_id"] == "vitamin-k-d"
     assert sensor_state.attributes["medication_name"] == "Vitamin K-D"
     assert sensor_state.attributes["amount"] == 0.08
@@ -290,9 +288,9 @@ async def test_sweetspot_sensor_state_and_attributes(
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-    future_zero = int((datetime.now(tz=timezone.utc) + timedelta(hours=3)).timestamp())
-    future_one = int((datetime.now(tz=timezone.utc) + timedelta(hours=1)).timestamp())
-    future_two = int((datetime.now(tz=timezone.utc) + timedelta(hours=2)).timestamp())
+    future_zero = int((datetime.now(tz=UTC) + timedelta(hours=3)).timestamp())
+    future_one = int((datetime.now(tz=UTC) + timedelta(hours=1)).timestamp())
+    future_two = int((datetime.now(tz=UTC) + timedelta(hours=2)).timestamp())
 
     coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     coordinator._realtime_data["child_1"].child_document = FirebaseChildDocument(
@@ -309,11 +307,11 @@ async def test_sweetspot_sensor_state_and_attributes(
 
     sensor_state = hass.states.get("sensor.test_child_sweetspot")
     assert sensor_state is not None
-    assert sensor_state.state == datetime.fromtimestamp(future_zero, tz=timezone.utc).isoformat()
+    assert sensor_state.state == datetime.fromtimestamp(future_zero, tz=UTC).isoformat()
     assert sensor_state.attributes["selected_nap_day"] == 0
-    assert sensor_state.attributes["0_nap_day_time"] == datetime.fromtimestamp(future_zero, tz=timezone.utc).isoformat()
-    assert sensor_state.attributes["1_nap_day_time"] == datetime.fromtimestamp(future_two, tz=timezone.utc).isoformat()
-    assert sensor_state.attributes["2_nap_day_time"] == datetime.fromtimestamp(future_one, tz=timezone.utc).isoformat()
+    assert sensor_state.attributes["0_nap_day_time"] == datetime.fromtimestamp(future_zero, tz=UTC).isoformat()
+    assert sensor_state.attributes["1_nap_day_time"] == datetime.fromtimestamp(future_two, tz=UTC).isoformat()
+    assert sensor_state.attributes["2_nap_day_time"] == datetime.fromtimestamp(future_one, tz=UTC).isoformat()
 
 
 async def test_sweetspot_sensor_unavailable_when_selected_time_missing(
@@ -355,7 +353,7 @@ async def test_sweetspot_sensor_unavailable_when_selected_time_missing(
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-    future_one = int((datetime.now(tz=timezone.utc) + timedelta(hours=1)).timestamp())
+    future_one = int((datetime.now(tz=UTC) + timedelta(hours=1)).timestamp())
 
     coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     coordinator._realtime_data["child_1"].child_document = FirebaseChildDocument(
@@ -379,7 +377,7 @@ async def test_sweetspot_sensor_handles_sparse_null_slots(
     hass: HomeAssistant, mock_huckleberry_api
 ):
     """Test sweetspot payloads with null slot values do not break setup."""
-    future_zero = int((datetime.now(tz=timezone.utc) + timedelta(hours=3)).timestamp())
+    future_zero = int((datetime.now(tz=UTC) + timedelta(hours=3)).timestamp())
     mock_huckleberry_api.get_child = AsyncMock(
         return_value=FirebaseChildDocument(
             childsName="Test Child",
@@ -421,9 +419,9 @@ async def test_sweetspot_sensor_handles_sparse_null_slots(
 
     sensor_state = hass.states.get("sensor.test_child_sweetspot")
     assert sensor_state is not None
-    assert sensor_state.state == datetime.fromtimestamp(future_zero, tz=timezone.utc).isoformat()
+    assert sensor_state.state == datetime.fromtimestamp(future_zero, tz=UTC).isoformat()
     assert sensor_state.attributes["selected_nap_day"] == 0
-    assert sensor_state.attributes["0_nap_day_time"] == datetime.fromtimestamp(future_zero, tz=timezone.utc).isoformat()
+    assert sensor_state.attributes["0_nap_day_time"] == datetime.fromtimestamp(future_zero, tz=UTC).isoformat()
     assert "1_nap_day_time" not in sensor_state.attributes
 
 async def test_pumping_sensors(hass: HomeAssistant, mock_huckleberry_api):
@@ -468,7 +466,7 @@ async def test_pumping_sensors(hass: HomeAssistant, mock_huckleberry_api):
     sensor_state = hass.states.get("sensor.test_child_pumping")
     assert sensor_state is not None
     assert sensor_state.state == "none"
-    expected_date = datetime.fromtimestamp(1234567890, tz=timezone.utc).isoformat()
+    expected_date = datetime.fromtimestamp(1234567890, tz=UTC).isoformat()
     assert sensor_state.attributes["previous_start"] == expected_date
     assert sensor_state.attributes["previous_entry_mode"] == "leftright"
     assert sensor_state.attributes["previous_left_amount"] == 10.0

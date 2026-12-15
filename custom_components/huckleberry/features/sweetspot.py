@@ -4,7 +4,6 @@ from __future__ import annotations
 from datetime import datetime
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
-
 from huckleberry_api.firebase_types import FirebaseChildSweetspot
 
 from .. import HuckleberryDataUpdateCoordinator

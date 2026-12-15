@@ -1,12 +1,10 @@
 """Test Huckleberry history attributes on current sensors."""
+from datetime import UTC, datetime
 from unittest.mock import patch
 
+from custom_components.huckleberry.const import DOMAIN
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-from datetime import datetime, timezone
-
 from huckleberry_api.firebase_types import (
     FirebaseFeedDocumentData,
     FirebaseFeedPrefs,
@@ -18,8 +16,7 @@ from huckleberry_api.firebase_types import (
     FirebaseSleepPrefs,
     FirebaseSleepTimerData,
 )
-
-from custom_components.huckleberry.const import DOMAIN
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 
 async def test_history_sensors(hass: HomeAssistant, mock_huckleberry_api):
@@ -92,7 +89,7 @@ async def test_history_sensors(hass: HomeAssistant, mock_huckleberry_api):
     state = hass.states.get("sensor.test_child_nursing")
     assert state is not None
     assert state.state == "none"
-    assert state.attributes["previous_start"] == datetime.fromtimestamp(1700000000, tz=timezone.utc).isoformat()
+    assert state.attributes["previous_start"] == datetime.fromtimestamp(1700000000, tz=UTC).isoformat()
     assert state.attributes["previous_duration"] == "PT10M"
     assert state.attributes["previous_left_duration"] == "PT5M"
     assert state.attributes["previous_right_duration"] == "PT5M"
@@ -114,5 +111,5 @@ async def test_history_sensors(hass: HomeAssistant, mock_huckleberry_api):
     state = hass.states.get("sensor.test_child_sleep")
     assert state is not None
     assert state.state == "none"
-    assert state.attributes["previous_start"] == datetime.fromtimestamp(1700001000, tz=timezone.utc).isoformat()
+    assert state.attributes["previous_start"] == datetime.fromtimestamp(1700001000, tz=UTC).isoformat()
     assert state.attributes["previous_duration"] == "PT1H"

@@ -8,7 +8,7 @@ import math
 from datetime import UTC, datetime, timedelta
 from typing import Final, Literal, TypedDict, cast, get_args
 
-import voluptuous as vol
+import probatio as vol
 from aiohttp import ClientError
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_DEVICE_ID, Platform
@@ -20,7 +20,6 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
-
 from huckleberry_api import HuckleberryAPI
 from huckleberry_api.firebase_types import (
     ActivityMode,
@@ -92,7 +91,7 @@ class HuckleberryEntryData(TypedDict):
     """Stored config-entry data."""
 
     api: HuckleberryAPI
-    coordinator: "HuckleberryDataUpdateCoordinator"
+    coordinator: HuckleberryDataUpdateCoordinator
     children: list[HuckleberryChildProfile]
 
 
@@ -320,7 +319,7 @@ async def _async_get_curated_foods(
         return coordinator.curated_foods
     try:
         coordinator.curated_foods = await coordinator.api.list_solids_curated_foods()
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - catalog fetch is best effort; fall back to an empty list
         _LOGGER.warning("Failed to fetch curated foods catalog: %s", err)
         return []
     return coordinator.curated_foods
@@ -336,7 +335,7 @@ async def _async_resolve_solids_food_references(
     curated_foods = await _async_get_curated_foods(coordinator)
     try:
         custom_foods = await api_client.list_solids_custom_foods(child_uid)
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - custom foods are optional; treat a failed fetch as none
         _LOGGER.warning("Failed to list custom foods for child %s: %s", child_uid, err)
         custom_foods = []
 
@@ -549,7 +548,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except ClientError as err:
         _LOGGER.error("Failed to authenticate with Huckleberry: %s", err)
         return False
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - setup must report failure rather than raise
         _LOGGER.error("Failed to initialize Huckleberry API: %s", err)
         return False
 

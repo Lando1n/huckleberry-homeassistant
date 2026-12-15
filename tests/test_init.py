@@ -1,9 +1,11 @@
 """Test Huckleberry component setup."""
 from unittest.mock import patch
-from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+
 from custom_components.huckleberry.const import DOMAIN
+from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+
 
 async def test_setup_entry(hass: HomeAssistant, mock_huckleberry_api):
     """Test setting up the integration."""

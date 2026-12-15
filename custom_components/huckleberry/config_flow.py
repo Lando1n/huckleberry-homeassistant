@@ -5,13 +5,11 @@ import logging
 from typing import Any
 
 import aiohttp
-import voluptuous as vol
-
+import probatio as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-
 from huckleberry_api import HuckleberryAPI
 
 from . import _async_load_children

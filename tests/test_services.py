@@ -1,13 +1,14 @@
 """Test Huckleberry services."""
 from datetime import UTC, datetime, timedelta
 from unittest.mock import ANY, AsyncMock, patch
+
+import probatio as vol
 import pytest
-import voluptuous as vol
+from custom_components.huckleberry.const import DOMAIN
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
-from custom_components.huckleberry.const import DOMAIN
-from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from huckleberry_api.firebase_types import (
     FirebaseCuratedFoodDocument,
@@ -20,6 +21,7 @@ from huckleberry_api.firebase_types import (
     FirebaseSleepTimerData,
 )
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+
 
 async def test_services(hass: HomeAssistant, mock_huckleberry_api):
     """Test all services."""
@@ -301,7 +303,7 @@ async def test_services(hass: HomeAssistant, mock_huckleberry_api):
     mock_huckleberry_api.log_temperature.assert_not_called()
 
     # A non-finite amount is rejected without calling the API
-    with pytest.raises(Exception):
+    with pytest.raises(vol.Invalid):
         await hass.services.async_call(
             DOMAIN,
             "log_temperature",
@@ -503,8 +505,7 @@ async def test_services(hass: HomeAssistant, mock_huckleberry_api):
     assert call_args.kwargs["foods"][0].source == "custom"
 
     # Test log_solids - empty foods list rejected
-    import pytest as _pytest
-    with _pytest.raises(Exception):
+    with pytest.raises(ServiceValidationError):
         await hass.services.async_call(
             DOMAIN,
             "log_solids",
@@ -626,7 +627,7 @@ async def test_service_no_target_raises(hass: HomeAssistant, mock_huckleberry_ap
         await hass.async_block_till_done()
 
     # Calling without device_id should raise (schema requires device_id)
-    with pytest.raises(Exception):
+    with pytest.raises(vol.Invalid):
         await hass.services.async_call(
             DOMAIN, "start_sleep", {}, blocking=True
         )

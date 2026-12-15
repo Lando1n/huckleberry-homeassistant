@@ -6,7 +6,6 @@ from typing import Final
 
 from homeassistant.components.calendar import CalendarEvent
 from homeassistant.util import dt as dt_util
-
 from huckleberry_api.firebase_types import (
     ActivityMode,
     FirebaseActivityIntervalData,
@@ -107,8 +106,7 @@ def build_feed_events(
             if amount is not None:
                 summary += f" ({_format_number(amount)} {units})"
                 description += f": {_format_number(amount)} {units}"
-            if bottle_type:
-                description += f"\nType: {bottle_type}"
+            description += f"\nType: {bottle_type}"
             if interval.notes:
                 description += f"\nNotes: {interval.notes}"
 
@@ -126,13 +124,11 @@ def build_feed_events(
             left_duration_seconds = float(interval.leftDuration or 0)
             right_duration_seconds = float(interval.rightDuration or 0)
 
-            total_duration_seconds = int(
-                round(left_duration_seconds + right_duration_seconds)
-            )
+            total_duration_seconds = round(left_duration_seconds + right_duration_seconds)
             end_time = _event_time(interval.start + total_duration_seconds)
 
-            left_minutes = int(round(left_duration_seconds / 60))
-            right_minutes = int(round(right_duration_seconds / 60))
+            left_minutes = round(left_duration_seconds / 60)
+            right_minutes = round(right_duration_seconds / 60)
 
             sides: list[str] = []
             if left_minutes > 0:
@@ -398,14 +394,14 @@ def build_activity_events(
     return events
 
 
-def _event_time(timestamp: int | float) -> datetime:
+def _event_time(timestamp: float) -> datetime:
     """Return an event timestamp in the configured time zone."""
     return datetime.fromtimestamp(timestamp, tz=dt_util.DEFAULT_TIME_ZONE)
 
 
-def _format_duration(duration_seconds: float | int) -> str:
+def _format_duration(duration_seconds: float) -> str:
     """Format duration in seconds as readable min/sec text."""
-    total_seconds = int(round(float(duration_seconds)))
+    total_seconds = round(duration_seconds)
     minutes, seconds = divmod(total_seconds, 60)
 
     if minutes > 0 and seconds > 0:
@@ -415,9 +411,9 @@ def _format_duration(duration_seconds: float | int) -> str:
     return f"{seconds} sec"
 
 
-def _format_compact_duration(duration_seconds: float | int) -> str:
+def _format_compact_duration(duration_seconds: float) -> str:
     """Format duration in seconds using compact hour/minute text."""
-    total_seconds = int(round(float(duration_seconds)))
+    total_seconds = round(duration_seconds)
     hours, remaining_seconds = divmod(total_seconds, 3600)
     minutes, seconds = divmod(remaining_seconds, 60)
 
@@ -428,13 +424,13 @@ def _format_compact_duration(duration_seconds: float | int) -> str:
     return f"{seconds}s"
 
 
-def _format_number(value: int | float) -> str:
+def _format_number(value: float) -> str:
     """Format a numeric amount without a redundant decimal part."""
     number = float(value)
     return str(int(number)) if number.is_integer() else str(number)
 
 
-def _format_measurement(value: int | float, units: str | None) -> str:
+def _format_measurement(value: float, units: str | None) -> str:
     """Format a measurement with its unit when available."""
     formatted_value = _format_number(value)
     if units is None:
@@ -442,7 +438,7 @@ def _format_measurement(value: int | float, units: str | None) -> str:
     return f"{formatted_value} {MEASUREMENT_UNIT_LABELS.get(units, units)}"
 
 
-def _quantity_label(value: int | float | None) -> str | None:
+def _quantity_label(value: float | None) -> str | None:
     """Return the app's diaper quantity label for a stored quantity value."""
     if value is None:
         return None
