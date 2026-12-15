@@ -266,3 +266,48 @@ async def test_multiple_children_sensors_update_independently(
     second_feeding_still = hass.states.get("switch.second_child_nursing_right")
     assert second_feeding_still is not None
     assert second_feeding_still.state == STATE_ON
+
+
+async def test_shared_children_from_hbchilds_are_loaded(
+    hass: HomeAssistant, mock_huckleberry_api_shared_children
+):
+    """Children present only in hbChilds (shared to the account) are loaded once.
+
+    Only the first child is in childList; the other two exist only as
+    hbChilds keys, and the first child is in both places.
+    """
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_EMAIL: "test@example.com", CONF_PASSWORD: "test_password"},
+    )
+    entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.huckleberry.HuckleberryAPI",
+        return_value=mock_huckleberry_api_shared_children,
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert entry.state.value == "loaded"
+    # child_1 appears in both childList and hbChilds but is fetched once
+    assert mock_huckleberry_api_shared_children.get_child.call_count == 3
+
+    children_sensor = hass.states.get("sensor.huckleberry_children")
+    assert children_sensor is not None
+    assert children_sensor.state == "3"
+
+    device_reg = dr.async_get(hass)
+    devices = [
+        device
+        for device in dr.async_entries_for_config_entry(device_reg, entry.entry_id)
+        if any(identifier[0] == DOMAIN for identifier in device.identifiers)
+    ]
+    device_identifiers = {
+        identifier[1] for device in devices
+        for identifier in device.identifiers if identifier[0] == DOMAIN
+    }
+    assert device_identifiers == {"child_1", "child_2", "child_3"}
+
+    assert hass.states.get("switch.second_child_sleep_timer") is not None
+    assert hass.states.get("switch.third_child_sleep_timer") is not None

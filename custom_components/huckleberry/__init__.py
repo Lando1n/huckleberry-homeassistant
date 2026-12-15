@@ -36,6 +36,7 @@ from huckleberry_api.firebase_types import (
     FirebasePumpDocumentData,
     FirebaseSleepDetails,
     FirebaseSleepDocumentData,
+    FirebaseUserChildRef,
     FirebaseUserDocument,
     MedicationUnits,
     PooColor,
@@ -109,12 +110,19 @@ async def _async_load_child_profiles(
     user: FirebaseUserDocument,
 ) -> list[HuckleberryChildProfile]:
     """Resolve user child references to full child documents."""
+    child_refs = list(user.childList)
+    known_child_ids = {child_ref.cid for child_ref in child_refs}
+    for hb_child_id in user.hbChilds or {}:
+        if hb_child_id not in known_child_ids:
+            known_child_ids.add(hb_child_id)
+            child_refs.append(FirebaseUserChildRef(cid=hb_child_id))
+
     child_documents = await asyncio.gather(
-        *(api.get_child(child_ref.cid) for child_ref in user.childList)
+        *(api.get_child(child_ref.cid) for child_ref in child_refs)
     )
 
     profiles: list[HuckleberryChildProfile] = []
-    for child_ref, child_document in zip(user.childList, child_documents, strict=True):
+    for child_ref, child_document in zip(child_refs, child_documents, strict=True):
         if child_document is None:
             _LOGGER.warning("Child document not found for %s", child_ref.cid)
             continue
