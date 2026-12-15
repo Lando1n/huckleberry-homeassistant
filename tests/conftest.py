@@ -8,17 +8,26 @@ import pytest
 from huckleberry_api.firebase_types import (
     FirebaseChildDocument,
     FirebaseCustomFoodTypeDocument,
+    FirebaseHbChildRef,
     FirebaseMedicationTypeDocument,
     FirebaseUserChildRef,
     FirebaseUserDocument,
 )
 
 
-def _make_user_document(*child_refs: FirebaseUserChildRef) -> FirebaseUserDocument:
+def _make_user_document(
+    *child_refs: FirebaseUserChildRef,
+    hb_child_ids: list[str] | None = None,
+) -> FirebaseUserDocument:
     """Build a minimal FirebaseUserDocument."""
     return FirebaseUserDocument(
         email="test@example.com",
         childList=list(child_refs),
+        hbChilds=(
+            {cid: FirebaseHbChildRef(addedAt="2026-01-01T00:00:00Z") for cid in hb_child_ids}
+            if hb_child_ids is not None
+            else None
+        ),
     )
 
 
@@ -64,12 +73,15 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 def _build_mock_api(
     child_refs: list[FirebaseUserChildRef],
     child_docs: dict[str, FirebaseChildDocument],
+    hb_child_ids: list[str] | None = None,
 ) -> MagicMock:
     """Build a mock HuckleberryAPI backed by async mocks."""
     mock = MagicMock()
     mock.authenticate = AsyncMock()
     mock.ensure_session = AsyncMock()
-    mock.get_user = AsyncMock(return_value=_make_user_document(*child_refs))
+    mock.get_user = AsyncMock(
+        return_value=_make_user_document(*child_refs, hb_child_ids=hb_child_ids)
+    )
     mock.get_child = AsyncMock(side_effect=lambda cid: child_docs.get(cid))
 
     mock.setup_sleep_listener = AsyncMock()
@@ -154,6 +166,20 @@ def mock_huckleberry_api():
 def mock_huckleberry_api_multiple_children():
     """Mock the Huckleberry API with multiple children."""
     return _build_mock_api(CHILD_REFS_MULTI, CHILD_DOCS_MULTI)
+
+
+@pytest.fixture
+def mock_huckleberry_api_shared_children():
+    """Mock the Huckleberry API where only one child is in childList.
+
+    The other two children are shared into the account and appear only as
+    hbChilds keys. child_1 is in both places to prove the union dedupes it.
+    """
+    return _build_mock_api(
+        [CHILD_REFS_MULTI[0]],
+        CHILD_DOCS_MULTI,
+        hb_child_ids=["child_1", "child_2", "child_3"],
+    )
 
 
 @pytest.fixture
