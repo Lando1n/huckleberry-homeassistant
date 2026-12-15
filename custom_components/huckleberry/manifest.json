@@ -1,6 +1,7 @@
 {
   "domain": "huckleberry",
   "name": "Huckleberry",
+  "after_dependencies": ["http"],
   "categories": ["health_wellbeing"],
   "codeowners": ["@Woyken"],
   "config_flow": true,

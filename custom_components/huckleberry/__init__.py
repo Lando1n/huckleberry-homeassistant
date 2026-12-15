@@ -55,6 +55,8 @@ from .models import HuckleberryChildProfile, HuckleberryChildState
 
 _LOGGER = logging.getLogger(__name__)
 
+CONFIG_SCHEMA: Final = cv.config_entry_only_config_schema(DOMAIN)
+
 PLATFORMS: Final[list[Platform]] = [Platform.SWITCH, Platform.SENSOR, Platform.CALENDAR]
 FRONTEND_CARD_FILENAME: Final = "huckleberry-feeding-card.js"
 FRONTEND_CARD_URL_PATH: Final = f"/{FRONTEND_CARD_FILENAME}"
