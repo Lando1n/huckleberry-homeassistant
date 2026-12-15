@@ -548,22 +548,31 @@ SERVICE_LOG_SOLIDS_SCHEMA: Final = _service_schema(_SOLIDS_FIELDS, _START_TIME_F
 
 
 async def _async_register_frontend_card(hass: HomeAssistant) -> None:
-    """Serve the Lovelace feeding card and register it with the frontend."""
-    domain_data = hass.data.setdefault(DOMAIN, {})
-    if domain_data.get("frontend_card_registered") or hass.http is None:
-        return
+    """Serve the Lovelace cards and register them with the frontend.
 
-    card_path = Path(__file__).parent / "frontend" / FRONTEND_CARD_FILENAME
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig(FRONTEND_CARD_URL_PATH, str(card_path), cache_headers=False)]
-    )
-    # The frontend component creates this registry during its own setup.
-    # It is loaded before config entries in a running instance, so by the
-    # time an entry is set up the URL can be registered for autoloading.
-    # The file is served either way and can be added as a resource manually.
-    if frontend.DATA_EXTRA_MODULE_URL in hass.data:
+    Each half retries on every entry setup until it succeeds. The HTTP
+    server and the frontend module registry are created by their own
+    components, so neither is guaranteed to exist the first time this
+    runs, and a skipped registration must not be remembered as done.
+    """
+    domain_data = hass.data.setdefault(DOMAIN, {})
+
+    if hass.http is not None and not domain_data.get("frontend_card_static_registered"):
+        card_path = Path(__file__).parent / "frontend" / FRONTEND_CARD_FILENAME
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(FRONTEND_CARD_URL_PATH, str(card_path), cache_headers=False)]
+        )
+        domain_data["frontend_card_static_registered"] = True
+
+    if (
+        frontend.DATA_EXTRA_MODULE_URL in hass.data
+        and not domain_data.get("frontend_card_registered")
+    ):
         frontend.add_extra_js_url(hass, FRONTEND_CARD_URL_PATH)
-    domain_data["frontend_card_registered"] = True
+        domain_data["frontend_card_registered"] = True
+        _LOGGER.debug(
+            "Registered Huckleberry Lovelace cards from %s", FRONTEND_CARD_URL_PATH
+        )
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
