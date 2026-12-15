@@ -6,7 +6,7 @@ const BOTTLE_TYPES = [
   ["formula", "Formula"],
   ["breast_milk", "Breast Milk"],
 ];
-const BOTTLE_UNITS = ["ml", "oz"];
+
 const playSvg = (size) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>`;
 const pauseSvg = (size) =>
@@ -21,6 +21,7 @@ class HuckleberryFeedingCard extends HTMLElement {
       left_entity: "",
       right_entity: "",
       nursing_entity: "",
+      bottle_units: "oz",
       show_title: true,
     };
   }
@@ -50,6 +51,19 @@ class HuckleberryFeedingCard extends HTMLElement {
           label: "Nursing sensor (optional)",
           selector: { entity: { domain: "sensor" } },
         },
+        {
+          name: "bottle_units",
+          label: "Bottle units",
+          selector: {
+            select: {
+              options: [
+                { value: "oz", label: "oz" },
+                { value: "ml", label: "ml" },
+              ],
+              mode: "box",
+            },
+          },
+        },
         { name: "show_title", label: "Show title", selector: { boolean: {} } },
       ],
     };
@@ -64,7 +78,6 @@ class HuckleberryFeedingCard extends HTMLElement {
     this._notice = "";
     this._bottleOpen = false;
     this._bottleType = "formula";
-    this._bottleUnits = "ml";
     this._elapsedTimer = null;
     this._localStarts = { left: this._storedStart("left"), right: this._storedStart("right") };
     this._render();
@@ -163,6 +176,10 @@ class HuckleberryFeedingCard extends HTMLElement {
 
   getCardSize() {
     return 4;
+  }
+
+  _bottleUnit() {
+    return this._config.bottle_units === "ml" ? "ml" : "oz";
   }
 
   _deviceId() {
@@ -326,7 +343,7 @@ class HuckleberryFeedingCard extends HTMLElement {
     this._notice = "";
     const amount = Number(this.shadowRoot.querySelector(".amount").value);
     const bottleType = this._bottleType;
-    const units = this._bottleUnits;
+    const units = this._bottleUnit();
     if (!this._deviceId()) {
       this._error = "Set the child device in the card configuration.";
       this._render();
@@ -416,16 +433,16 @@ class HuckleberryFeedingCard extends HTMLElement {
       ? `
           <div class="bottle">
             <div class="field">
-              <label>Amount</label>
-              <input class="amount" type="number" min="0" step="0.5" value="120" />
+              <label>Amount (${this._bottleUnit()})</label>
+              <div class="stepper">
+                <button class="step-btn" data-dir="-1" aria-label="Decrease amount">&#8722;</button>
+                <input class="amount" type="number" min="0" step="any" value="${this._bottleUnit() === "ml" ? "120" : "4"}" />
+                <button class="step-btn" data-dir="1" aria-label="Increase amount">+</button>
+              </div>
             </div>
             <div class="field">
               <label>Type</label>
               ${radioGroup("type", BOTTLE_TYPES, this._bottleType)}
-            </div>
-            <div class="field">
-              <label>Units</label>
-              ${radioGroup("units", BOTTLE_UNITS.map((u) => [u, u]), this._bottleUnits)}
             </div>
             <button class="log">Log bottle</button>
           </div>`
@@ -483,6 +500,14 @@ class HuckleberryFeedingCard extends HTMLElement {
           padding: 8px; border-radius: 6px; border: 1px solid var(--divider-color, #e0e0e0);
           background: var(--card-background-color, #fff);
           color: var(--primary-text-color, #212121); font-size: 1rem;
+        }
+        .stepper { display: flex; gap: 8px; }
+        .stepper input { flex: 1; min-width: 0; }
+        button.step-btn {
+          width: 48px; border-radius: 10px; cursor: pointer;
+          border: 1px solid var(--divider-color, #e0e0e0);
+          background: var(--card-background-color, #fff);
+          color: var(--primary-text-color, #212121); font-size: 1.3rem;
         }
         .radios { display: flex; gap: 6px; }
         button.radio {
@@ -544,12 +569,21 @@ class HuckleberryFeedingCard extends HTMLElement {
     }
     root.querySelectorAll("button.radio").forEach((button) => {
       button.addEventListener("click", () => {
-        if (button.dataset.group === "type") {
-          this._bottleType = button.dataset.value;
-        } else {
-          this._bottleUnits = button.dataset.value;
-        }
+        this._bottleType = button.dataset.value;
         this._render();
+      });
+    });
+    root.querySelectorAll("button.step-btn").forEach((button) => {
+      button.addEventListener("click", () => {
+        const input = root.querySelector(".amount");
+        const step = this._bottleUnit() === "ml" ? 10 : 1;
+        const current = parseFloat(input.value);
+        const base = Number.isFinite(current) ? current : 0;
+        const next = Math.max(
+          0,
+          Math.round((base + step * Number(button.dataset.dir)) * 100) / 100
+        );
+        input.value = String(next);
       });
     });
     const logButton = root.querySelector("button.log");
