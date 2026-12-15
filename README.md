@@ -47,6 +47,17 @@ The badge at the top of this page opens the repository in your Marketplace. On H
 4. Enter your Huckleberry account email and password
 5. Click Submit
 
+## Dashboard Card
+
+The integration ships a Lovelace feeding card. It is registered automatically when the integration loads, so it appears in the card picker as **Huckleberry Feeding**. If it does not appear, add `/huckleberry-feeding-card.js` as a Lovelace resource of type JavaScript module.
+
+The card toggles nursing on the left or right breast using that child's nursing switches, and logs a bottle feed with amount, type, and units. Point `device_id` at the child device. The nursing switches are found from the device automatically. Set them explicitly with `left_entity` and `right_entity` only if the automatic lookup picks the wrong entities.
+
+```yaml
+type: custom:huckleberry-feeding-card
+device_id: "your_child_device_id"
+```
+
 ## Entities Created
 
 ### Per Child:
