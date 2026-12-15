@@ -3,7 +3,7 @@
   "name": "Huckleberry",
   "after_dependencies": ["http"],
   "categories": ["health_wellbeing"],
-  "codeowners": ["@Woyken", "@Lando1n"],
+  "codeowners": ["@Woyken"],
   "config_flow": true,
   "connectivity": ["cloud"],
   "documentation": "https://github.com/Lando1n/huckleberry-homeassistant",
