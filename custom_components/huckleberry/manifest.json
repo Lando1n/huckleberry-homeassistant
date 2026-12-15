@@ -3,12 +3,12 @@
   "name": "Huckleberry",
   "after_dependencies": ["http"],
   "categories": ["health_wellbeing"],
-  "codeowners": ["@Woyken"],
+  "codeowners": ["@Woyken", "@Lando1n"],
   "config_flow": true,
   "connectivity": ["cloud"],
-  "documentation": "https://github.com/Woyken/huckleberry-homeassistant",
+  "documentation": "https://github.com/Lando1n/huckleberry-homeassistant",
   "iot_class": "cloud_push",
-  "issue_tracker": "https://github.com/Woyken/huckleberry-homeassistant/issues",
+  "issue_tracker": "https://github.com/Lando1n/huckleberry-homeassistant/issues",
   "requirements": ["huckleberry-api==0.5.2"],
   "version": "0.6.2"
 }
