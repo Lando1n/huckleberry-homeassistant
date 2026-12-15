@@ -2,6 +2,8 @@
 
 Home Assistant custom integration for the Huckleberry baby tracking app.
 
+Forked from [Woyken/huckleberry-homeassistant](https://github.com/Woyken/huckleberry-homeassistant) and extended by [Lando1n](https://github.com/Lando1n). This fork is maintained separately from the original.
+
 [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Lando1n&repository=huckleberry-homeassistant&category=integration)
 
 ## Overview
