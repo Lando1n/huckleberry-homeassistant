@@ -77,7 +77,7 @@ class HuckleberryFeedingCard extends HTMLElement {
     this._error = "";
     this._notice = "";
     this._bottleOpen = false;
-    this._bottleType = "formula";
+    this._bottleType = "breast_milk";
     this._elapsedTimer = null;
     this._localStarts = { left: this._storedStart("left"), right: this._storedStart("right") };
     this._render();
@@ -444,7 +444,7 @@ class HuckleberryFeedingCard extends HTMLElement {
               <label>Type</label>
               ${radioGroup("type", BOTTLE_TYPES, this._bottleType)}
             </div>
-            <button class="log">Log bottle</button>
+            <button class="log">Submit</button>
           </div>`
       : "";
 
