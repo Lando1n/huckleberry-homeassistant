@@ -66,8 +66,22 @@ class HuckleberryFeedingCard extends HTMLElement {
     return 4;
   }
 
+  _deviceId() {
+    if (this._config.device_id) {
+      return this._config.device_id;
+    }
+    // Fall back to the device of an explicitly configured nursing switch,
+    // so picking switches in the visual editor is enough to log bottles.
+    const explicit = this._config.left_entity || this._config.right_entity;
+    const entry =
+      explicit && this._hass && this._hass.entities
+        ? this._hass.entities[explicit]
+        : null;
+    return (entry && entry.device_id) || "";
+  }
+
   _findSwitchEntity(suffix) {
-    const deviceId = this._config.device_id;
+    const deviceId = this._deviceId();
     if (!deviceId || !this._hass || !this._hass.entities) {
       return "";
     }
@@ -117,7 +131,7 @@ class HuckleberryFeedingCard extends HTMLElement {
     const amount = Number(this.shadowRoot.querySelector(".amount").value);
     const bottleType = this.shadowRoot.querySelector(".bottle-type").value;
     const units = this.shadowRoot.querySelector(".units").value;
-    if (!this._config.device_id) {
+    if (!this._deviceId()) {
       this._error = "Set the child device in the card configuration.";
       this._render();
       return;
@@ -129,7 +143,7 @@ class HuckleberryFeedingCard extends HTMLElement {
     }
     try {
       await this._hass.callService("huckleberry", "log_bottle", {
-        device_id: this._config.device_id,
+        device_id: this._deviceId(),
         amount,
         bottle_type: bottleType,
         units,
@@ -166,13 +180,14 @@ class HuckleberryFeedingCard extends HTMLElement {
     const rightState = this._state(entities.right);
     const leftOn = leftState && leftState.state === "on";
     const rightOn = rightState && rightState.state === "on";
+    const deviceId = this._deviceId();
     const title =
       this._config.name ||
-      (this._config.device_id &&
+      (deviceId &&
         this._hass &&
         this._hass.devices &&
-        this._hass.devices[this._config.device_id]
-          ? this._hass.devices[this._config.device_id].name
+        this._hass.devices[deviceId]
+          ? this._hass.devices[deviceId].name
           : null) ||
       "Feeding";
 
