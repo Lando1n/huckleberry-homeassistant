@@ -16,12 +16,14 @@ A custom Home Assistant integration that provides real-time baby sleep and feedi
 
 ## Installation
 
-### HACS (Recommended)
+### Marketplace (Recommended)
 
-1. Add this repository as a custom repository in HACS
-2. Search for "Huckleberry" in HACS
-3. Install the integration
-4. Restart Home Assistant
+1. Open **Settings** → **Marketplace** in Home Assistant.
+2. Select **Add from link** and enter `Lando1n/huckleberry-homeassistant`.
+3. Open the repository and select **Install**.
+4. Restart Home Assistant if the Marketplace asks for it.
+
+On Home Assistant 2026.10 or older, install HACS and add this repository as a custom repository instead.
 
 ### Manual Installation
 
