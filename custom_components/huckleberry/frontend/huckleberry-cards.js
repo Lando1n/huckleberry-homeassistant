@@ -3,8 +3,8 @@
 // and logs bottle feeds via huckleberry.log_bottle.
 // Diaper card: logs pee, poo, or both diapers via the log_diaper_* services.
 const BOTTLE_TYPES = [
-  ["formula", "Formula"],
   ["breast_milk", "Breast Milk"],
+  ["formula", "Formula"],
 ];
 
 const playSvg = (size) =>
@@ -772,7 +772,7 @@ class HuckleberryDiaperCard extends HTMLElement {
               </div>
             </div>
             ${colorField}
-            <button class="submit">Log diaper</button>
+            <button class="submit">Submit</button>
           </div>`
         : "";
 
