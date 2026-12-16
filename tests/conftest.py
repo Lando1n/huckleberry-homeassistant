@@ -6,9 +6,15 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from huckleberry_api.firebase_types import (
+    FirebaseBottleFeedIntervalData,
+    FirebaseBreastFeedIntervalData,
     FirebaseChildDocument,
     FirebaseCustomFoodTypeDocument,
+    FirebaseDiaperData,
+    FirebaseDiaperQuantity,
+    FirebaseGrowthData,
     FirebaseHbChildRef,
+    FirebaseMedicationData,
     FirebaseMedicationTypeDocument,
     FirebaseUserChildRef,
     FirebaseUserDocument,
@@ -144,10 +150,68 @@ def _build_mock_api(
     mock.list_solids_curated_foods = AsyncMock(return_value=[])
     mock.list_solids_custom_foods = AsyncMock(return_value=[])
 
+    mock.list_feed_intervals = AsyncMock(
+        return_value=[
+            FirebaseBottleFeedIntervalData(
+                mode="bottle",
+                start=1700000000,
+                bottleType="Formula",
+                amount=120,
+                units="ml",
+                offset=0,
+            ),
+            FirebaseBreastFeedIntervalData(
+                mode="breast",
+                start=1699990000,
+                lastSide="left",
+                leftDuration=600,
+                rightDuration=300,
+                offset=0,
+            ),
+        ]
+    )
+    mock.list_diaper_intervals = AsyncMock(
+        return_value=[
+            FirebaseDiaperData(
+                mode="poo",
+                start=1700000000,
+                quantity=FirebaseDiaperQuantity(poo=50),
+                color="yellow",
+                offset=0,
+            ),
+            FirebaseDiaperData(
+                mode="pee",
+                start=1699990000,
+                quantity=FirebaseDiaperQuantity(pee=0),
+                offset=0,
+            ),
+        ]
+    )
+    mock.list_health_entries = AsyncMock(
+        return_value=[
+            FirebaseGrowthData(
+                mode="growth",
+                start=1700000000,
+                weight=7.5,
+                weightUnits="kg",
+                height=68,
+                heightUnits="cm",
+                head=42,
+                headUnits="hcm",
+                offset=0,
+            ),
+            FirebaseMedicationData(
+                mode="medication",
+                start=1699995000,
+                medication_id="med_paracetamol",
+                medication_name="Paracetamol",
+                amount=5,
+                notes="",
+                offset=0,
+            ),
+        ]
+    )
     mock.list_sleep_intervals = AsyncMock(return_value=[])
-    mock.list_feed_intervals = AsyncMock(return_value=[])
-    mock.list_diaper_intervals = AsyncMock(return_value=[])
-    mock.list_health_entries = AsyncMock(return_value=[])
     mock.list_pump_intervals = AsyncMock(return_value=[])
     mock.list_activity_intervals = AsyncMock(return_value=[])
 

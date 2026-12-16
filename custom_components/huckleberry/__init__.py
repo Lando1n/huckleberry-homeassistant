@@ -578,6 +578,10 @@ async def _async_register_frontend_card(hass: HomeAssistant) -> None:
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the component and serve the Lovelace card."""
     await _async_register_frontend_card(hass)
+    # Local import to avoid a cycle: features modules reference this package.
+    from .features.history import async_register_history_api
+
+    async_register_history_api(hass)
     return True
 
 

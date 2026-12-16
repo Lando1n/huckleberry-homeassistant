@@ -1,0 +1,1 @@
+Add a Lovelace history card with feeding, diaper, and growth tables behind silhouette icon tabs. Tables render a configurable fixed number of rows, padded with blanks when fewer entries exist. Read-only for now; entry deletion waits on library support (#10).

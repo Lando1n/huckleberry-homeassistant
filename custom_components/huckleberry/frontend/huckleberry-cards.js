@@ -1145,3 +1145,244 @@ window.customCards.push({
   description: "Log weight, height, and head circumference.",
   preview: true,
 });
+
+const HISTORY_TABS = [
+  ["feeding", "Feeding history", (size) => bottleSvg(size)],
+  ["diaper", "Diaper history", (size) => pooSvg(size)],
+  ["growth", "Growth history", (size) => rulerSvg(size)],
+];
+const HISTORY_RANGES = {
+  feeding: "Last 7 days",
+  diaper: "Last 7 days",
+  growth: "Last 30 days",
+};
+
+class HuckleberryHistoryCard extends HTMLElement {
+  static getStubConfig() {
+    return { device_id: "", rows: 5, show_title: true };
+  }
+
+  static getConfigForm() {
+    return {
+      schema: [
+        {
+          name: "device_id",
+          label: "Child device",
+          required: true,
+          selector: { device: { integration: "huckleberry" } },
+        },
+        { name: "name", label: "Name (optional)" },
+        {
+          name: "rows",
+          label: "Rows shown",
+          selector: { number: { min: 1, max: 20, mode: "box" } },
+        },
+        { name: "show_title", label: "Show title", selector: { boolean: {} } },
+      ],
+    };
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._hass = null;
+    this._config = {};
+    this._type = "feeding";
+    this._columns = [];
+    this._rows = [];
+    this._loading = false;
+    this._error = "";
+    this._requestId = 0;
+    this._render();
+  }
+
+  setConfig(config) {
+    if (!config) {
+      throw new Error("Invalid configuration");
+    }
+    this._config = config;
+    this._render();
+    this._fetch();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+    this._fetch();
+  }
+
+  getCardSize() {
+    return 4;
+  }
+
+  _rowCount() {
+    const parsed = parseInt(this._config.rows, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 20) : 5;
+  }
+
+  _formatWhen(startMs) {
+    const date = new Date(startMs);
+    const time = date.toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const now = new Date();
+    const startOfDay = (d) =>
+      new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const dayDiff = Math.round(
+      (startOfDay(now) - startOfDay(date)) / 86400000
+    );
+    if (dayDiff === 0) {
+      return `Today ${time}`;
+    }
+    if (dayDiff === 1) {
+      return `Yesterday ${time}`;
+    }
+    const day = date.toLocaleDateString([], {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    });
+    return `${day} ${time}`;
+  }
+
+  async _fetch() {
+    const deviceId = this._config.device_id || "";
+    if (!this._hass || !deviceId) {
+      return;
+    }
+    const requestId = ++this._requestId;
+    const historyType = this._type;
+    this._loading = true;
+    this._error = "";
+    this._render();
+    try {
+      const result = await this._hass.callWS({
+        type: "huckleberry/history",
+        device_id: deviceId,
+        history_type: historyType,
+      });
+      if (requestId !== this._requestId) {
+        return;
+      }
+      this._columns = result.columns || [];
+      this._rows = result.rows || [];
+    } catch (err) {
+      if (requestId !== this._requestId) {
+        return;
+      }
+      this._error = `Could not load history: ${err.message || err}`;
+      this._columns = [];
+      this._rows = [];
+    }
+    if (requestId === this._requestId) {
+      this._loading = false;
+      this._render();
+    }
+  }
+
+  _render() {
+    const root = this.shadowRoot;
+    if (!root) {
+      return;
+    }
+    const deviceId = this._config.device_id || "";
+    const title =
+      this._config.name ||
+      (deviceId &&
+        this._hass &&
+        this._hass.devices &&
+        this._hass.devices[deviceId]
+          ? this._hass.devices[deviceId].name
+          : null) ||
+      "History";
+
+    const rowCount = this._rowCount();
+    const visible = this._rows.slice(0, rowCount);
+    const fillerCount = Math.max(0, rowCount - visible.length);
+    const cellCount = 1 + this._columns.length;
+    const fillerRows = Array.from({ length: fillerCount })
+      .map(
+        () =>
+          `<tr class="empty">${"<td>&nbsp;</td>".repeat(cellCount)}</tr>`
+      )
+      .join("");
+
+    const table =
+      this._columns.length > 0
+        ? `
+    <table>
+      <tr><th>When</th>${this._columns.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}</tr>
+      ${visible
+        .map(
+          (r) =>
+            `<tr><td>${escapeHtml(this._formatWhen(r.start_ms))}</td>${r.cells
+              .map((c) => `<td>${escapeHtml(c)}</td>`)
+              .join("")}</tr>`
+        )
+        .join("")}
+      ${fillerRows}
+    </table>`
+        : "";
+
+    root.innerHTML = `
+      <style>
+        :host { display: block; }
+        ha-card { overflow: hidden; }
+        .content { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+        .title { font-size: 1.1rem; font-weight: 500; }
+        .tabs { display: flex; gap: 8px; }
+        button.tab {
+          flex: 1; padding: 12px 8px; border-radius: 12px; cursor: pointer;
+          border: 1px solid var(--divider-color, #e0e0e0);
+          background: var(--card-background-color, #fff);
+          color: var(--primary-text-color, #212121);
+          display: flex; align-items: center; justify-content: center;
+        }
+        button.tab.selected {
+          background: var(--primary-color, #03a9f4); border-color: transparent; color: #fff;
+        }
+        .range, .loading { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
+        table { width: 100%; border-collapse: collapse; color: var(--primary-text-color, #212121); }
+        th { font-size: 0.8rem; font-weight: 500; color: var(--secondary-text-color, #727272); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--divider-color, #e0e0e0); }
+        td { font-size: 0.95rem; padding: 10px 8px; border-bottom: 1px solid var(--divider-color, #e0e0e0); vertical-align: top; }
+        .error { color: var(--error-color, #db4437); font-size: 0.9rem; }
+      </style>
+      <ha-card>
+        <div class="content">
+          ${this._config.show_title === false ? "" : `<div class="title">${escapeHtml(title)}</div>`}
+          <div class="tabs" role="radiogroup" aria-label="History type">
+            ${HISTORY_TABS.map(
+              ([value, label, icon]) =>
+                `<button class="tab ${this._type === value ? "selected" : ""}" role="radio" aria-checked="${this._type === value ? "true" : "false"}" data-type="${value}" aria-label="${label}">${icon(30)}</button>`
+            ).join("")}
+          </div>
+          <div class="range">${HISTORY_RANGES[this._type]}</div>
+          ${this._loading && this._columns.length === 0 ? `<div class="loading">Loading…</div>` : ""}
+          ${table}
+          ${this._error ? `<div class="error">${escapeHtml(this._error)}</div>` : ""}
+        </div>
+      </ha-card>
+    `;
+
+    root.querySelectorAll("button.tab").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (button.dataset.type === this._type) {
+          return;
+        }
+        this._type = button.dataset.type;
+        this._error = "";
+        this._fetch();
+      });
+    });
+  }
+}
+
+customElements.define("huckleberry-history-card", HuckleberryHistoryCard);
+
+window.customCards.push({
+  type: "huckleberry-history-card",
+  name: "Huckleberry History",
+  description: "Browse feeding, diaper, and growth history.",
+  preview: true,
+});
