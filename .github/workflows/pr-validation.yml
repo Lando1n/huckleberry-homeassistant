@@ -7,16 +7,17 @@ on:
 
 jobs:
   ruff:
-    runs-on: ubuntu-latest
+    name: "🧹 Ruff"
+    runs-on: ubuntu-slim
     permissions:
       contents: read
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
 
@@ -33,16 +34,17 @@ jobs:
         run: uv run ruff check .
 
   ty:
-    runs-on: ubuntu-latest
+    name: "🔎 Ty"
+    runs-on: ubuntu-slim
     permissions:
       contents: read
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
 
@@ -59,18 +61,19 @@ jobs:
         run: uv run ty check
 
   changelog:
-    runs-on: ubuntu-latest
+    name: "📝 Changelog fragment"
+    runs-on: ubuntu-slim
     permissions:
       contents: read
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
 
