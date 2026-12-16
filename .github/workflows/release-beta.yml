@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "custom_components/**"
+      - "changelog.d/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/release-beta.yml"
 
 permissions:
   contents: write
