@@ -103,11 +103,11 @@ def _diaper_row(interval: FirebaseDiaperData) -> tuple[float, list[str]]:
 
 
 def _measurement(value: float | None, unit: str | None, labels: dict[str, str]) -> str:
-    """Format one growth measurement with its display unit."""
+    """Format one growth measurement with its display unit, rounded to 2 decimals."""
     if value is None:
         return "—"
     label = labels.get(unit or "", unit or "")
-    return f"{_format_number(float(value))} {label}".strip()
+    return f"{float(value):.2f} {label}".strip()
 
 
 def _growth_row(entry: FirebaseGrowthData) -> tuple[float, list[str]]:

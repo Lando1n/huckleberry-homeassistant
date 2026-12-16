@@ -985,12 +985,13 @@ class HuckleberryGrowthCard extends HTMLElement {
       if (raw === "") {
         continue;
       }
-      const value = Number(raw);
-      if (!Number.isFinite(value) || value < 0) {
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed) || parsed < 0) {
         this._error = "Measurements must be zero or more.";
         this._render();
         return;
       }
+      const value = Math.round(parsed * 100) / 100;
       if (value > 0) {
         data[field] = value;
       }
@@ -1127,7 +1128,7 @@ class HuckleberryGrowthCard extends HTMLElement {
           0,
           Math.round((base + this._step(field) * Number(button.dataset.dir)) * 100) / 100
         );
-        input.value = String(next);
+        input.value = next.toFixed(2);
       });
     });
     const submitButton = root.querySelector("button.submit");
