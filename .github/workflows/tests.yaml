@@ -32,6 +32,18 @@ jobs:
       - name: "🧹 Run Ruff"
         run: uv run ruff check .
 
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: "🧩 Run card tests"
+        run: |
+          npm ci
+          npm run test:cards
+
       - name: Run tests
         env:
           HUCKLEBERRY_EMAIL: ${{ secrets.HUCKLEBERRY_EMAIL }}

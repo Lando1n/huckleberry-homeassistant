@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import json
 import logging
 import math
 from datetime import UTC, datetime, timedelta
@@ -60,6 +61,22 @@ CONFIG_SCHEMA: Final = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS: Final[list[Platform]] = [Platform.SWITCH, Platform.SENSOR, Platform.CALENDAR]
 FRONTEND_CARD_FILENAME: Final = "huckleberry-cards.js"
 FRONTEND_CARD_URL_PATH: Final = f"/{FRONTEND_CARD_FILENAME}"
+
+
+def _frontend_card_version() -> str:
+    """Return the installed integration version for cache-busting the card URL."""
+    try:
+        manifest = json.loads(
+            (Path(__file__).parent / "manifest.json").read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        return "dev"
+    version = manifest.get("version")
+    return version if isinstance(version, str) and version else "dev"
+
+
+FRONTEND_CARD_VERSION: Final = _frontend_card_version()
+FRONTEND_CARD_URL: Final = f"{FRONTEND_CARD_URL_PATH}?v={FRONTEND_CARD_VERSION}"
 SERVICE_CHILD_SCHEMA: Final = vol.Schema(
     {
         vol.Required(CONF_DEVICE_ID): cv.string,
@@ -568,10 +585,10 @@ async def _async_register_frontend_card(hass: HomeAssistant) -> None:
         frontend.DATA_EXTRA_MODULE_URL in hass.data
         and not domain_data.get("frontend_card_registered")
     ):
-        frontend.add_extra_js_url(hass, FRONTEND_CARD_URL_PATH)
+        frontend.add_extra_js_url(hass, FRONTEND_CARD_URL)
         domain_data["frontend_card_registered"] = True
         _LOGGER.debug(
-            "Registered Huckleberry Lovelace cards from %s", FRONTEND_CARD_URL_PATH
+            "Registered Huckleberry Lovelace cards from %s", FRONTEND_CARD_URL
         )
 
 

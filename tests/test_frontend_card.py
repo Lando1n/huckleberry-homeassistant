@@ -3,6 +3,7 @@
 from unittest.mock import patch
 
 from custom_components.huckleberry import (
+    FRONTEND_CARD_URL,
     FRONTEND_CARD_URL_PATH,
     _async_register_frontend_card,
 )
@@ -72,4 +73,5 @@ async def test_card_registration_retries_when_registry_appears_later(
     hass.data[DATA_EXTRA_MODULE_URL] = UrlManager(lambda *_args: None, [])
     await _async_register_frontend_card(hass)
 
-    assert FRONTEND_CARD_URL_PATH in hass.data[DATA_EXTRA_MODULE_URL].urls
+    assert FRONTEND_CARD_URL in hass.data[DATA_EXTRA_MODULE_URL].urls
+    assert FRONTEND_CARD_URL.startswith(f"{FRONTEND_CARD_URL_PATH}?v=")
