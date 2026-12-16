@@ -1,0 +1,11 @@
+{
+  "name": "huckleberry-homeassistant",
+  "private": true,
+  "description": "Home Assistant custom integration for the Huckleberry baby tracker app",
+  "scripts": {
+    "test:cards": "node tests-js/cards.test.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}
