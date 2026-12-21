@@ -1134,7 +1134,7 @@ class HuckleberryDiaperCard extends HTMLElement {
         }
         button.mode svg { display: block; }
         .panel { display: flex; flex-direction: column; gap: 12px; }
-        .panel { padding: 0 16px 16px; }
+        .panel { padding: 14px 16px 16px; }
         .field { display: flex; flex-direction: column; gap: 6px; }
         .field label { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
         .field input {
@@ -1567,7 +1567,7 @@ class HuckleberryGrowthCard extends HTMLElement {
         .shell.open .panel-wrap { grid-template-rows: 1fr; }
         .panel-inner { overflow: hidden; }
         .panel { display: flex; flex-direction: column; gap: 12px; }
-        .panel { padding: 0 16px 16px; }
+        .panel { padding: 14px 16px 16px; }
         .field { display: flex; flex-direction: column; gap: 4px; width: 100%; }
         .field label { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
         .stepper { display: flex; gap: 8px; }
