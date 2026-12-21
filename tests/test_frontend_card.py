@@ -41,7 +41,8 @@ async def test_feeding_card_is_served(
     response = await client.get(FRONTEND_CARD_URL_PATH)
     assert response.status == 200
     content = await response.text()
-    assert "huckleberry-feeding-card" in content
+    assert "huckleberry-nursing-card" in content
+    assert "huckleberry-bottle-card" in content
     assert "huckleberry-diaper-card" in content
     assert "customElements.define" in content
 
