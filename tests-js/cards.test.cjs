@@ -524,7 +524,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   check("growth panel collapses after success", gRoot.querySelector("button.submit") === null);
   check("growth notice shown", gRoot.innerHTML.includes("Logged growth"));
 
-  // Imperial config: lb/in labels, 0.5 steps, single-field submit
+  // Imperial config: weight entered as lb + oz, converted to decimal lb
   const gEl2 = document.createElement("huckleberry-growth-card");
   gEl2.setConfig({ device_id: "dev1", units: "imperial" });
   document.body.appendChild(gEl2);
@@ -532,16 +532,32 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   await tick();
   gEl2.shadowRoot.querySelector("button.growth-toggle").click();
   await tick();
-  check("imperial labels", gEl2.shadowRoot.innerHTML.includes("Weight (lb)") && gEl2.shadowRoot.innerHTML.includes("Height (in)"));
-  gEl2.shadowRoot.querySelector('button.step-btn[data-field="weight"][data-dir="1"]').click();
-  check("imperial weight stepper +0.5", gEl2.shadowRoot.querySelector(".growth-weight").value === "0.50");
-  gEl2.shadowRoot.querySelector(".growth-weight").value = "12.5";
+  check(
+    "imperial weight has lb and oz inputs",
+    gEl2.shadowRoot.querySelector(".growth-weight-lb") !== null &&
+      gEl2.shadowRoot.querySelector(".growth-weight-oz") !== null &&
+      gEl2.shadowRoot.innerHTML.includes("Height (in)")
+  );
+  gEl2.shadowRoot.querySelector('button.step-btn[data-field="weight-lb"][data-dir="1"]').click();
+  check("lb stepper +1", gEl2.shadowRoot.querySelector(".growth-weight-lb").value === "1");
+  gEl2.shadowRoot.querySelector('button.step-btn[data-field="weight-oz"][data-dir="1"]').click();
+  check("oz stepper +1", gEl2.shadowRoot.querySelector(".growth-weight-oz").value === "1");
+  gEl2.shadowRoot.querySelector(".growth-weight-oz").value = "15";
+  gEl2.shadowRoot.querySelector('button.step-btn[data-field="weight-oz"][data-dir="1"]').click();
+  check(
+    "oz stepper carries into pounds at 16",
+    gEl2.shadowRoot.querySelector(".growth-weight-lb").value === "2" &&
+      gEl2.shadowRoot.querySelector(".growth-weight-oz").value === "0",
+    `${gEl2.shadowRoot.querySelector(".growth-weight-lb").value} lb ${gEl2.shadowRoot.querySelector(".growth-weight-oz").value} oz`
+  );
+  gEl2.shadowRoot.querySelector(".growth-weight-lb").value = "12";
+  gEl2.shadowRoot.querySelector(".growth-weight-oz").value = "8";
   calls.length = 0;
   gEl2.shadowRoot.querySelector("button.submit").click();
   await tick();
   gc = calls.find((c) => c.service === "log_growth");
   check(
-    "imperial single-field payload",
+    "imperial lb+oz submits as decimal pounds",
     gc && gc.data.weight === 12.5 && gc.data.units === "imperial" && !("height" in gc.data) && !("head" in gc.data),
     JSON.stringify(calls)
   );

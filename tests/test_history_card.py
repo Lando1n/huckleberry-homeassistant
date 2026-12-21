@@ -99,7 +99,8 @@ async def test_history_growth_rows_filter_other_health_entries(
 
     assert result["columns"] == ["Weight", "Height", "Head"]
     assert result["rows"] == [
-        {"start_ms": 1700000000000, "cells": ["7.50 kg", "68.00 cm", "42.00 cm"]}
+        {"start_ms": 1700000000000, "cells": ["7.50 kg", "68.00 cm", "42.00 cm"]},
+        {"start_ms": 1699990000000, "cells": ["12 lb 8 oz", "30.25 in", "18.50 in"]},
     ]
 
 

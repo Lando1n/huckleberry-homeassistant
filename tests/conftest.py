@@ -200,6 +200,17 @@ def _build_mock_api(
                 headUnits="hcm",
                 offset=0,
             ),
+            FirebaseGrowthData(
+                mode="growth",
+                start=1699990000,
+                weight=12.5,
+                weightUnits="lbs.oz",
+                height=30.25,
+                heightUnits="ft.in",
+                head=18.5,
+                headUnits="hin",
+                offset=0,
+            ),
             FirebaseMedicationData(
                 mode="medication",
                 start=1699995000,

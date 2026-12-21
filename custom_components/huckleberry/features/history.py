@@ -110,10 +110,23 @@ def _measurement(value: float | None, unit: str | None, labels: dict[str, str]) 
     return f"{float(value):.2f} {label}".strip()
 
 
+def _imperial_weight(value: float | None) -> str:
+    """Format a decimal-pound weight as pounds and ounces."""
+    if value is None:
+        return "—"
+    pounds, ounces = divmod(round(float(value) * 16), 16)
+    return f"{pounds} lb {ounces} oz"
+
+
 def _growth_row(entry: FirebaseGrowthData) -> tuple[float, list[str]]:
     """Format one growth entry as weight, height, and head cells."""
+    weight = (
+        _imperial_weight(entry.weight)
+        if entry.weightUnits == "lbs.oz"
+        else _measurement(entry.weight, entry.weightUnits, _WEIGHT_UNIT_LABELS)
+    )
     return float(entry.start), [
-        _measurement(entry.weight, entry.weightUnits, _WEIGHT_UNIT_LABELS),
+        weight,
         _measurement(entry.height, entry.heightUnits, _HEIGHT_UNIT_LABELS),
         _measurement(entry.head, entry.headUnits, _HEAD_UNIT_LABELS),
     ]

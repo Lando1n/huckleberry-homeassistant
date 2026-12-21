@@ -958,9 +958,21 @@ class HuckleberryGrowthCard extends HTMLElement {
 
   _step(field) {
     if (this._units() === "imperial") {
-      return field === "weight" ? 0.5 : 0.5;
+      return field === "weight-lb" || field === "weight-oz" ? 1 : 0.5;
     }
     return { weight: 0.1, height: 1, head: 0.5 }[field];
+  }
+
+  _fieldInputs() {
+    if (this._units() === "imperial") {
+      return [
+        ["weight-lb", ".growth-weight-lb"],
+        ["weight-oz", ".growth-weight-oz"],
+        ["height", ".growth-height"],
+        ["head", ".growth-head"],
+      ];
+    }
+    return GROWTH_FIELDS.map(([field]) => [field, `.growth-${field}`]);
   }
 
   _unitLabel(field) {
@@ -981,6 +993,30 @@ class HuckleberryGrowthCard extends HTMLElement {
     }
     const data = { device_id: deviceId, units: this._units() };
     for (const [field] of GROWTH_FIELDS) {
+      if (field === "weight" && this._units() === "imperial") {
+        const lbRaw = this.shadowRoot.querySelector(".growth-weight-lb").value.trim();
+        const ozRaw = this.shadowRoot.querySelector(".growth-weight-oz").value.trim();
+        if (lbRaw === "" && ozRaw === "") {
+          continue;
+        }
+        const pounds = lbRaw === "" ? 0 : Number(lbRaw);
+        const ounces = ozRaw === "" ? 0 : Number(ozRaw);
+        if (
+          !Number.isFinite(pounds) ||
+          !Number.isFinite(ounces) ||
+          pounds < 0 ||
+          ounces < 0
+        ) {
+          this._error = "Measurements must be zero or more.";
+          this._render();
+          return;
+        }
+        const total = Math.round((pounds + ounces / 16) * 100) / 100;
+        if (total > 0) {
+          data.weight = total;
+        }
+        continue;
+      }
       const raw = this.shadowRoot.querySelector(`.growth-${field}`).value.trim();
       if (raw === "") {
         continue;
@@ -1017,9 +1053,9 @@ class HuckleberryGrowthCard extends HTMLElement {
       return;
     }
     const saved = {};
-    for (const [field] of GROWTH_FIELDS) {
-      const input = root.querySelector(`.growth-${field}`);
-      saved[field] = input ? input.value : null;
+    for (const [key, selector] of this._fieldInputs()) {
+      const input = root.querySelector(selector);
+      saved[key] = input ? input.value : null;
     }
 
     const deviceId = this._config.device_id || "";
@@ -1036,8 +1072,24 @@ class HuckleberryGrowthCard extends HTMLElement {
     const panel = this._expanded
       ? `
           <div class="panel">
-            ${GROWTH_FIELDS.map(
-              ([field, label]) => `
+            ${GROWTH_FIELDS.map(([field, label]) => {
+              if (field === "weight" && this._units() === "imperial") {
+                return `
+            <div class="field">
+              <label>Weight</label>
+              <div class="stepper">
+                <button class="step-btn" data-field="weight-lb" data-dir="-1" aria-label="Decrease pounds">&#8722;</button>
+                <input class="growth-weight-lb" type="number" min="0" step="any" inputmode="decimal" placeholder="lb" aria-label="Pounds" />
+                <button class="step-btn" data-field="weight-lb" data-dir="1" aria-label="Increase pounds">+</button>
+                <span class="unit-cap">lb</span>
+                <button class="step-btn" data-field="weight-oz" data-dir="-1" aria-label="Decrease ounces">&#8722;</button>
+                <input class="growth-weight-oz" type="number" min="0" step="any" inputmode="decimal" placeholder="oz" aria-label="Ounces" />
+                <button class="step-btn" data-field="weight-oz" data-dir="1" aria-label="Increase ounces">+</button>
+                <span class="unit-cap">oz</span>
+              </div>
+            </div>`;
+              }
+              return `
             <div class="field">
               <label>${label} (${this._unitLabel(field)})</label>
               <div class="stepper">
@@ -1045,8 +1097,8 @@ class HuckleberryGrowthCard extends HTMLElement {
                 <input class="growth-${field}" type="number" min="0" step="any" inputmode="decimal" placeholder="—" />
                 <button class="step-btn" data-field="${field}" data-dir="1" aria-label="Increase ${label}">+</button>
               </div>
-            </div>`
-            ).join("")}
+            </div>`;
+            }).join("")}
             <button class="submit">Submit</button>
           </div>`
       : "";
@@ -1088,6 +1140,7 @@ class HuckleberryGrowthCard extends HTMLElement {
           border: 1px solid transparent; width: 100%;
           background: var(--primary-color, #03a9f4); color: #fff; font-size: 1rem;
         }
+        .unit-cap { align-self: center; color: var(--secondary-text-color, #727272); font-size: 0.85rem; }
         .error { color: var(--error-color, #db4437); font-size: 0.9rem; }
         .notice { color: var(--primary-text-color, #212121); font-size: 0.9rem; }
       </style>
@@ -1102,10 +1155,10 @@ class HuckleberryGrowthCard extends HTMLElement {
       </ha-card>
     `;
 
-    for (const [field] of GROWTH_FIELDS) {
-      const input = root.querySelector(`.growth-${field}`);
-      if (saved[field] !== null && input) {
-        input.value = saved[field];
+    for (const [key, selector] of this._fieldInputs()) {
+      const input = root.querySelector(selector);
+      if (saved[key] !== null && input) {
+        input.value = saved[key];
       }
     }
 
@@ -1128,6 +1181,23 @@ class HuckleberryGrowthCard extends HTMLElement {
           0,
           Math.round((base + this._step(field) * Number(button.dataset.dir)) * 100) / 100
         );
+        if (field === "weight-lb" || field === "weight-oz") {
+          const lbInput = root.querySelector(".growth-weight-lb");
+          const ozInput = root.querySelector(".growth-weight-oz");
+          let pounds = Math.round(
+            field === "weight-lb" ? next : parseFloat(lbInput.value) || 0
+          );
+          let ounces = Math.round(
+            field === "weight-oz" ? next : parseFloat(ozInput.value) || 0
+          );
+          while (ounces >= 16) {
+            ounces -= 16;
+            pounds += 1;
+          }
+          root.querySelector(".growth-weight-lb").value = String(Math.max(0, pounds));
+          root.querySelector(".growth-weight-oz").value = String(Math.max(0, ounces));
+          return;
+        }
         input.value = next.toFixed(2);
       });
     });
