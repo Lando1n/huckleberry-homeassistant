@@ -1,6 +1,6 @@
 ---
 name: release-ci
-description: GitHub workflows, SHA pinning, Dependabot and auto-merge, beta releases, runners, and required checks before merge in this repo. Use for any .github/workflows change or release question.
+description: GitHub workflows, SHA pinning, Dependabot, beta releases, runners, and required checks before merge in this repo. Use for any .github/workflows change or release question.
 ---
 
 # Release and CI in this repo
@@ -11,7 +11,6 @@ description: GitHub workflows, SHA pinning, Dependabot and auto-merge, beta rele
 - `pr-validation.yml` (PRs to main): Ruff, Ty, towncrier changelog check.
 - `hassfest.yml`, `hacs.yml`: validators on push and PR.
 - `release-beta.yml`: publishes a prerelease on pushes to main touching `custom_components/**`, `changelog.d/**`, `pyproject.toml`, `uv.lock`, or itself. No manual dispatch.
-- `dependabot-auto-merge.yml`: approves and enables squash auto-merge for Dependabot patch/minor PRs only.
 
 Required checks before any merge: Ruff, Ty, Changelog fragment, Tests, hassfest, HACS. The assisting agent merges after they pass, one task per PR.
 
@@ -34,12 +33,10 @@ Required checks before any merge: Ruff, Ty, Changelog fragment, Tests, hassfest,
 - The workflow rewrites the manifest version only in the build tree copy that goes into `huckleberry.zip`; `main` keeps its static manifest version.
 - Stable releases are manual milestones. There is currently no stable release on this fork; installs track betas, and the README/docs should keep saying so where relevant.
 
-## Dependabot and auto-merge guardrails
+## Dependabot
 
 - Config: `.github/dependabot.yml`, weekly, github-actions and uv ecosystems, max 5 open PRs each.
-- Auto-merge only for `version-update:semver-major`-excluded updates. Majors always wait for manual review.
-- Auto-merge needs the repository setting "Allow auto-merge" enabled; the workflow cannot enable it.
-- The auto-merge workflow runs on `ubuntu-latest` because it shells out to `gh`. Keep the actor condition on `dependabot[bot]` exact; never widen it to all PR authors.
+- Dependabot PRs are merged manually by the maintainer after required checks pass. There is deliberately no auto-merge workflow: auto-merging patch/minor updates trades a human review of the diff for convenience, and the risk concentrates in compromised upstream releases and action SHA bumps. Do not re-add auto-merge without confirming that trade-off with the user first.
 
 ## Before merging anything
 
