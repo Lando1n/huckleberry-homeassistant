@@ -1089,11 +1089,14 @@ class HuckleberryDiaperCard extends HTMLElement {
     const summary = this._summary();
     const panel = `
           <div class="panel">
-            <div class="row">
-              ${DIAPER_MODES.map(
-                ([value, label, icon]) =>
-                  `<button class="mode ${this._mode === value ? "selected" : ""}" data-mode="${value}" aria-label="${label}" title="${label}">${icon}</button>`
-              ).join("")}
+            <div class="field">
+              <label>What</label>
+              <div class="row">
+                ${DIAPER_MODES.map(
+                  ([value, label, icon]) =>
+                    `<button class="mode ${this._mode === value ? "selected" : ""}" data-mode="${value}" aria-label="${label}" title="${label}">${icon}</button>`
+                ).join("")}
+              </div>
             </div>
             <div class="field">
               <label>When</label>

@@ -419,6 +419,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   dRoot.querySelector("button.tile-toggle").click();
   await tick();
   check("panel opens on tile tap", dRoot.querySelector(".shell").classList.contains("open"));
+  check("what label above modes", dRoot.textContent.includes("What"));
   dRoot.querySelector('button.mode[data-mode="poo"]').click();
   await tick();
   const whenInput0 = dRoot.querySelector(".when-datetime");
