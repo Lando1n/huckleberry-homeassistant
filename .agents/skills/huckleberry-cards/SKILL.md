@@ -1,6 +1,6 @@
 ---
 name: huckleberry-cards
-description: Building or changing the Lovelace cards in custom_components/huckleberry/frontend/huckleberry-cards.js (feeding, diaper, growth, history). Use for any card UI, config, registration, testing, screenshot, or docs work.
+description: Building or changing the Lovelace cards in custom_components/huckleberry/frontend/huckleberry-cards.js (nursing, bottle, diaper, growth, history). Use for any card UI, config, registration, testing, screenshot, or docs work.
 ---
 
 # Huckleberry Lovelace cards
@@ -9,7 +9,8 @@ description: Building or changing the Lovelace cards in custom_components/huckle
 
 One shipped file registers four custom elements. Keep it that way: one bundle, one static route, one frontend registration.
 
-- `huckleberry-feeding-card` — stat tiles per breast side with live elapsed, bottle tile opening the bottle panel.
+- `huckleberry-nursing-card` — orange summary tile sliding out to stat tiles per side with live elapsed times.
+- `huckleberry-bottle-card` — orange summary tile sliding out to the bottle logging panel.
 - `huckleberry-diaper-card` — icon mode buttons (droplet, traced poo silhouette, both), expanding panel with size circle icons and colour swatches.
 - `huckleberry-growth-card` — collapsed ruler button expanding to weight/height/head steppers.
 - `huckleberry-history-card` — silhouette icon tabs (bottle, poo, ruler), static padded tables. Read-only for now.
@@ -18,7 +19,7 @@ Registration lives in `custom_components/huckleberry/__init__.py`: `_async_regis
 
 ## Card patterns to reuse
 
-- Config: `device_id` required (device selector filtered to this integration), optional `name`, `show_title` boolean default true on every card. Title falls back to the device name from `hass.devices`, then a generic label.
+- Config: `device_id` required (device selector filtered to this integration), optional `name`. Cards render edge to edge with no child-name heading.
 - Derive entities from the device registry when possible (`hass.entities` entries filtered by device, platform, unique-ID suffix) and offer explicit entity overrides. Feeding derives both nursing switches and the nursing sensor this way.
 - Stepped numeric inputs: minus/input/plus rows. Step size comes from card config where units are configurable (bottle units ml 10 / oz 1; growth metric and imperial step tables in code).
 - Units that vary per log session belong in card config, not per-submit radios (see `bottle_units` default oz, growth `units` default metric).
@@ -39,7 +40,7 @@ Registration lives in `custom_components/huckleberry/__init__.py`: `_async_regis
 
 - Screenshots are rendered headlessly from the shipped bundle with a mock `hass` (Puppeteer + chrome-headless-shell; on this machine the browser needs extracted system libraries via `LD_LIBRARY_PATH`, see `AGENTS.md` development notes in git history of the scratch setup if it must be rebuilt).
 - Regenerate `docs/images/*.png` whenever visuals change and view them before committing. Mock data should use a child name and a live-looking session (active side, elapsed, panel open states).
-- Each card has its own doc page (`docs/feeding-card.md`, `docs/diaper-card.md`, `docs/growth-card.md`, `docs/history-card.md`) embedding its screenshots. The main README Dashboard Cards table links to them. Keep both in sync with behavior changes.
+- Each card has its own doc page (`docs/nursing-card.md`, `docs/bottle-card.md`, `docs/diaper-card.md`, `docs/growth-card.md`, `docs/history-card.md`) embedding its screenshots. The main README Dashboard Cards table links to them. Keep both in sync with behavior changes.
 
 ## Pitfalls
 

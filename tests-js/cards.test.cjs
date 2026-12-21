@@ -31,10 +31,13 @@ function check(name, cond, extra) {
 const tick = () => new Promise((r) => setTimeout(r, 10));
 
 (async () => {
-  check("element registered", !!window.customElements.get("huckleberry-feeding-card"));
+  check("nursing element registered", !!window.customElements.get("huckleberry-nursing-card"));
+  check("bottle element registered", !!window.customElements.get("huckleberry-bottle-card"));
+  check("feeding element removed", !window.customElements.get("huckleberry-feeding-card"));
   check(
-    "customCards entry",
-    (window.customCards || []).some((c) => c.type === "huckleberry-feeding-card")
+    "customCards entries",
+    (window.customCards || []).some((c) => c.type === "huckleberry-nursing-card") &&
+      (window.customCards || []).some((c) => c.type === "huckleberry-bottle-card")
   );
 
   const calls = [];
@@ -42,6 +45,15 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     states: {
       "switch.kid_nursing_left": { state: "off", attributes: {} },
       "switch.kid_nursing_right": { state: "on", attributes: {} },
+      "sensor.kid_bottle": {
+        state: new Date(Date.now() - 432000000).toISOString(),
+        attributes: {
+          time: new Date(Date.now() - 432000000).toISOString(),
+          amount: 4,
+          units: "oz",
+          type: "Bottle",
+        },
+      },
       "sensor.kid_nursing": {
         state: "active",
         attributes: {
@@ -58,6 +70,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
         unique_id: "child1_nursing_left",
       },
       "sensor.kid_nursing": { device_id: "dev1", platform: "huckleberry", unique_id: "child1_nursing" },
+      "sensor.kid_bottle": { device_id: "dev1", platform: "huckleberry", unique_id: "child1_bottle" },
       "switch.kid_nursing_right": {
         device_id: "dev1",
         platform: "huckleberry",
@@ -92,7 +105,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     },
   };
 
-  const el = document.createElement("huckleberry-feeding-card");
+  const el = document.createElement("huckleberry-nursing-card");
   el.setConfig({ device_id: "dev1" });
   document.body.appendChild(el);
   el.hass = hass;
@@ -100,7 +113,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
 
   const root = el.shadowRoot;
   check("shadow root exists", !!root);
-  check("title from device name", root.innerHTML.includes("Test Kid"), root.innerHTML.slice(0, 200));
+  check("no title heading on nursing card", root.querySelector(".title") === null);
 
   const buttons = root.querySelectorAll("button.tbtn");
   const sideToggles = [...buttons].filter((b) => b.dataset.entity);
@@ -109,7 +122,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     "side buttons labelled Left/Right",
     sideToggles.some((b) => b.getAttribute("aria-label") === "Left") &&
       sideToggles.some((b) => b.getAttribute("aria-label") === "Right") &&
-      root.querySelector(".bottle-tile") !== null && root.querySelector(".bottle-tile").textContent.includes("Log bottle"),
+      root.innerHTML.includes("Nursing"),
     sideToggles.map((b) => b.getAttribute("aria-label")).join(",")
   );
   check(
@@ -117,7 +130,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     sideToggles.find((b) => b.dataset.entity.endsWith("_left")).querySelector("svg") !== null &&
       sideToggles.find((b) => b.dataset.entity.endsWith("_right")).querySelector("svg") !== null
   );
-  check("bottle details hidden initially", root.querySelector(".amount") === null);
+  check("nursing card has no bottle panel", root.querySelector(".amount") === null);
   const rightBtn = [...buttons].find((b) => b.dataset.entity === "switch.kid_nursing_right");
   const leftBtn = [...buttons].find((b) => b.dataset.entity === "switch.kid_nursing_left");
   check("right button found via registry lookup", !!rightBtn);
@@ -161,22 +174,36 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     JSON.stringify(calls)
   );
 
-  // Bottle log: open panel, choose oz radio, breast milk is default type
-  calls.length = 0;
-  root.querySelector("button.bottle-toggle").click();
+  // ---- Bottle card ----
+  const bEl = document.createElement("huckleberry-bottle-card");
+  bEl.setConfig({ device_id: "dev1" });
+  document.body.appendChild(bEl);
+  bEl.hass = hass;
   await tick();
-  check("bottle panel opens on toggle", root.querySelector(".amount") !== null);
+  const bRoot = bEl.shadowRoot;
+  check("no title heading on bottle card", bRoot.querySelector(".title") === null);
+  check(
+    "bottle summary from sensor",
+    bRoot.innerHTML.includes("days ago") && bRoot.innerHTML.includes("4oz"),
+    bRoot.textContent.replace(/\s+/g, " ").slice(0, 200)
+  );
+  check("bottle panel closed initially", !bRoot.querySelector(".shell").classList.contains("open"));
+
+  calls.length = 0;
+  bRoot.querySelector("button.tile-toggle").click();
+  await tick();
+  check("bottle panel opens on tile tap", bRoot.querySelector(".shell").classList.contains("open"));
   check(
     "amount defaults to 4 in oz",
-    root.querySelector(".amount").value === "4",
-    root.querySelector(".amount").value
+    bRoot.querySelector(".amount").value === "4",
+    bRoot.querySelector(".amount").value
   );
-  root.querySelector('button.step-btn[data-dir="1"]').click();
-  check("plus steps oz by 1", root.querySelector(".amount").value === "5");
-  root.querySelector('button.step-btn[data-dir="-1"]').click();
-  check("minus steps oz by 1", root.querySelector(".amount").value === "4");
-  root.querySelector(".amount").value = "95";
-  root.querySelector("button.log").click();
+  bRoot.querySelector('button.step-btn[data-dir="1"]').click();
+  check("plus steps oz by 1", bRoot.querySelector(".amount").value === "5");
+  bRoot.querySelector('button.step-btn[data-dir="-1"]').click();
+  check("minus steps oz by 1", bRoot.querySelector(".amount").value === "4");
+  bRoot.querySelector(".amount").value = "95";
+  bRoot.querySelector("button.log").click();
   await tick();
   const bottleCall = calls.find((c) => c.domain === "huckleberry" && c.service === "log_bottle");
   check("bottle click calls log_bottle", !!bottleCall, JSON.stringify(calls));
@@ -189,34 +216,31 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
       bottleCall.data.units === "oz",
     bottleCall && JSON.stringify(bottleCall.data)
   );
+  check("bottle panel collapses after success", !bRoot.querySelector(".shell").classList.contains("open"));
+  check("bottle notice shown", bRoot.innerHTML.includes("Logged bottle feed"));
 
-  check("bottle panel collapses after success", root.querySelector(".amount") === null);
-  check("bottle notice shown", root.innerHTML.includes("Logged bottle feed"));
-
-  // Invalid amount: reopen, error shown, no service call
   calls.length = 0;
-  root.querySelector("button.bottle-toggle").click();
+  bRoot.querySelector("button.tile-toggle").click();
   await tick();
-  root.querySelector(".amount").value = "";
-  root.querySelector("button.log").click();
+  bRoot.querySelector(".amount").value = "";
+  bRoot.querySelector("button.log").click();
   await tick();
-  check("empty amount shows error", root.innerHTML.includes("amount greater than zero"));
+  check("empty amount shows error", bRoot.innerHTML.includes("amount greater than zero"));
   check("empty amount makes no call", calls.length === 0, JSON.stringify(calls));
 
-  // Re-render (new hass object, as HA does on state change) preserves form values
-  root.querySelector(".amount").value = "42";
-  root.querySelector('button.radio[data-group="type"][data-value="breast_milk"]').click();
+  bRoot.querySelector(".amount").value = "42";
+  bRoot.querySelector('button.radio[data-group="type"][data-value="breast_milk"]').click();
   await tick();
-  el.hass = { ...hass };
+  bEl.hass = { ...hass };
   await tick();
-  check("amount preserved across re-render", root.querySelector(".amount").value === "42");
+  check("amount preserved across re-render", bRoot.querySelector(".amount").value === "42");
   check(
     "type radio preserved across re-render",
-    root.querySelector('button.radio[data-group="type"][data-value="breast_milk"]').getAttribute("aria-checked") === "true"
+    bRoot.querySelector('button.radio[data-group="type"][data-value="breast_milk"]').getAttribute("aria-checked") === "true"
   );
 
   // Explicit entity override config + missing device fallback renders disabled buttons
-  const el2 = document.createElement("huckleberry-feeding-card");
+  const el2 = document.createElement("huckleberry-nursing-card");
   el2.setConfig({
     device_id: "devX",
     left_entity: "switch.explicit_left",
@@ -233,7 +257,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     b2.map((b) => b.dataset.entity).join(",")
   );
 
-  const el3 = document.createElement("huckleberry-feeding-card");
+  const el3 = document.createElement("huckleberry-nursing-card");
   el3.setConfig({ device_id: "" });
   document.body.appendChild(el3);
   el3.hass = hass;
@@ -241,37 +265,13 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   const b3 = [...el3.shadowRoot.querySelectorAll("button.tbtn:not(.bottle-toggle)")];
   check("no device: side buttons disabled", b3.length === 2 && b3.every((b) => b.disabled), String(b3.length));
 
-  // Device derived from an explicit switch entity (visual editor flow:
-  // user picked switches but never set device_id)
-  const el4 = document.createElement("huckleberry-feeding-card");
-  el4.setConfig({ left_entity: "switch.kid_nursing_left" });
-  document.body.appendChild(el4);
-  el4.hass = hass;
-  await tick();
-  calls.length = 0;
-  el4.shadowRoot.querySelector("button.bottle-toggle").click();
-  await tick();
-  el4.shadowRoot.querySelector(".amount").value = "60";
-  el4.shadowRoot.querySelector("button.log").click();
-  await tick();
-  const derived = calls.find((c) => c.service === "log_bottle");
-  check(
-    "bottle logs to device derived from explicit switch",
-    derived && derived.data.device_id === "dev1",
-    JSON.stringify(calls)
-  );
-  check(
-    "title from derived device",
-    el4.shadowRoot.innerHTML.includes("Test Kid")
-  );
-
   // ml-configured card: stepper moves by 10, initial amount 120
-  const elMl = document.createElement("huckleberry-feeding-card");
+  const elMl = document.createElement("huckleberry-bottle-card");
   elMl.setConfig({ device_id: "dev1", bottle_units: "ml" });
   document.body.appendChild(elMl);
   elMl.hass = hass;
   await tick();
-  elMl.shadowRoot.querySelector("button.bottle-toggle").click();
+  elMl.shadowRoot.querySelector("button.tile-toggle").click();
   await tick();
   check(
     "ml card amount defaults to 120",
@@ -301,7 +301,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
       },
     },
   };
-  const elP = document.createElement("huckleberry-feeding-card");
+  const elP = document.createElement("huckleberry-nursing-card");
   elP.setConfig({ device_id: "dev1" });
   document.body.appendChild(elP);
   elP.hass = pausedHass;
@@ -323,10 +323,10 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
 
   // Persisted local start survives a fresh element (app reload) with no sensor state
   window.localStorage.setItem(
-    "huckleberry-feeding:dev1:left",
+    "huckleberry-nursing:dev1:left",
     String(Date.now() - 754000)
   );
-  const elL = document.createElement("huckleberry-feeding-card");
+  const elL = document.createElement("huckleberry-nursing-card");
   elL.setConfig({ device_id: "dev1" });
   document.body.appendChild(elL);
   elL.hass = {
@@ -344,7 +344,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   );
 
   // Title visibility toggle
-  const el5 = document.createElement("huckleberry-feeding-card");
+  const el5 = document.createElement("huckleberry-nursing-card");
   el5.setConfig({ device_id: "dev1", show_title: false });
   document.body.appendChild(el5);
   el5.hass = hass;
@@ -352,7 +352,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   check("title hidden when show_title false", el5.shadowRoot.querySelector(".title") === null);
 
   // getStubConfig / getConfigForm shapes
-  const cls = window.customElements.get("huckleberry-feeding-card");
+  const cls = window.customElements.get("huckleberry-nursing-card");
   check("stub config", !!cls.getStubConfig && cls.getStubConfig().device_id === "");
   const form = cls.getConfigForm && cls.getConfigForm();
   check(
@@ -375,7 +375,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   await tick();
   let dRoot = dEl.shadowRoot;
 
-  check("diaper title from device", dRoot.innerHTML.includes("Test Kid"));
+  check("no title heading on diaper card", dRoot.querySelector(".title") === null);
   check("diaper mode buttons", dRoot.querySelectorAll("button.mode").length === 3);
   check(
     "mode buttons are SVG icons with labels",
@@ -502,7 +502,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   gEl.hass = hass;
   await tick();
   let gRoot = gEl.shadowRoot;
-  check("growth title from device", gRoot.innerHTML.includes("Test Kid"));
+  check("no title heading on growth card", gRoot.querySelector(".title") === null);
   check("growth collapsed initially", gRoot.querySelector("button.submit") === null);
 
   gRoot.querySelector("button.growth-toggle").click();
@@ -619,7 +619,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     calls.some((c) => c.ws && c.ws.type === "huckleberry/history" && c.ws.history_type === "feeding"),
     JSON.stringify(calls.map((c) => c.ws))
   );
-  check("history title from device", hRoot.innerHTML.includes("Test Kid"));
+  check("no title heading on history card", hRoot.querySelector(".title") === null);
   check(
     "history pads to 5 rows with fillers",
     hRoot.querySelectorAll("tr.empty").length === 3 &&
@@ -681,7 +681,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     devices: { dev1: { name: "Test Kid" } },
     callService: async () => {},
   };
-  const elTick = document.createElement("huckleberry-feeding-card");
+  const elTick = document.createElement("huckleberry-nursing-card");
   elTick.setConfig({ device_id: "dev1" });
   document.body.appendChild(elTick);
   elTick.hass = {
@@ -705,7 +705,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   const tickAfter = elTick.shadowRoot.querySelector('[data-elapsed-side="left"]').textContent.trim();
   check("elapsed ticks with sensor", tickStart !== tickAfter, `${tickStart} -> ${tickAfter}`);
 
-  const elTick2 = document.createElement("huckleberry-feeding-card");
+  const elTick2 = document.createElement("huckleberry-nursing-card");
   elTick2.setConfig({ device_id: "dev1" });
   document.body.appendChild(elTick2);
   elTick2.hass = {

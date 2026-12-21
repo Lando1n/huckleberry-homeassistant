@@ -14,15 +14,13 @@ const pauseSvg = (size) =>
 const bottleSvg = (size) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2h6" /><path d="M10 2v3.5c0 .6-.2 1.1-.6 1.5C8.2 8.2 7.5 9.4 7.5 11v8c0 1.7 1.3 3 3 3h3c1.7 0 3-1.3 3-3v-8c0-1.6-.7-2.8-1.9-4-.4-.4-.6-.9-.6-1.5V2" /><path d="M7.5 15h9" /></svg>`;
 
-class HuckleberryFeedingCard extends HTMLElement {
+class HuckleberryNursingCard extends HTMLElement {
   static getStubConfig() {
     return {
       device_id: "",
       left_entity: "",
       right_entity: "",
       nursing_entity: "",
-      bottle_units: "oz",
-      show_title: true,
     };
   }
 
@@ -45,26 +43,12 @@ class HuckleberryFeedingCard extends HTMLElement {
           label: "Right nursing switch (optional)",
           selector: { entity: { domain: "switch" } },
         },
-        { name: "name", label: "Name (optional)" },
         {
           name: "nursing_entity",
           label: "Nursing sensor (optional)",
           selector: { entity: { domain: "sensor" } },
         },
-        {
-          name: "bottle_units",
-          label: "Bottle units",
-          selector: {
-            select: {
-              options: [
-                { value: "oz", label: "oz" },
-                { value: "ml", label: "ml" },
-              ],
-              mode: "box",
-            },
-          },
-        },
-        { name: "show_title", label: "Show title", selector: { boolean: {} } },
+        { name: "name", label: "Name (optional)" },
       ],
     };
   }
@@ -75,16 +59,35 @@ class HuckleberryFeedingCard extends HTMLElement {
     this._hass = null;
     this._config = {};
     this._error = "";
-    this._notice = "";
-    this._bottleOpen = false;
-    this._bottleType = "breast_milk";
+    this._expanded = false;
     this._elapsedTimer = null;
     this._localStarts = { left: this._storedStart("left"), right: this._storedStart("right") };
     this._render();
   }
 
+  connectedCallback() {
+    this._ensureElapsedTimer();
+  }
+
+  disconnectedCallback() {
+    if (this._elapsedTimer) {
+      clearInterval(this._elapsedTimer);
+      this._elapsedTimer = null;
+    }
+  }
+
+  _ensureElapsedTimer() {
+    if (!this._elapsedTimer) {
+      this._elapsedTimer = setInterval(() => {
+        this.shadowRoot.querySelectorAll("[data-elapsed-side]").forEach((node) => {
+          node.textContent = this._elapsedText(node.dataset.elapsedSide);
+        });
+      }, 1000);
+    }
+  }
+
   _storageKey(side) {
-    return `huckleberry-feeding:${this._deviceId() || "unknown"}:${side}`;
+    return `huckleberry-nursing:${this._deviceId() || "unknown"}:${side}`;
   }
 
   _storedStart(side) {
@@ -119,27 +122,6 @@ class HuckleberryFeedingCard extends HTMLElement {
       if (!this._localStarts[side]) {
         this._localStarts[side] = this._storedStart(side);
       }
-    }
-  }
-
-  connectedCallback() {
-    this._ensureElapsedTimer();
-  }
-
-  _ensureElapsedTimer() {
-    if (!this._elapsedTimer) {
-      this._elapsedTimer = setInterval(() => {
-        this.shadowRoot.querySelectorAll("[data-elapsed-side]").forEach((node) => {
-          node.textContent = this._elapsedText(node.dataset.elapsedSide);
-        });
-      }, 1000);
-    }
-  }
-
-  disconnectedCallback() {
-    if (this._elapsedTimer) {
-      clearInterval(this._elapsedTimer);
-      this._elapsedTimer = null;
     }
   }
 
@@ -178,16 +160,12 @@ class HuckleberryFeedingCard extends HTMLElement {
     return 4;
   }
 
-  _bottleUnit() {
-    return this._config.bottle_units === "ml" ? "ml" : "oz";
-  }
-
   _deviceId() {
     if (this._config.device_id) {
       return this._config.device_id;
     }
     // Fall back to the device of an explicitly configured nursing switch,
-    // so picking switches in the visual editor is enough to log bottles.
+    // so picking switches in the visual editor is enough to drive timers.
     const explicit = this._config.left_entity || this._config.right_entity;
     const entry =
       explicit && this._hass && this._hass.entities
@@ -300,9 +278,78 @@ class HuckleberryFeedingCard extends HTMLElement {
     return "Off";
   }
 
+  _relativeText(startMs) {
+    const diffSec = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+    if (diffSec < 60) {
+      return "just now";
+    }
+    const minutes = Math.floor(diffSec / 60);
+    if (minutes < 60) {
+      return `${minutes}m ago`;
+    }
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) {
+      const mins = minutes % 60;
+      return mins > 0 ? `${hours}h ${mins}m ago` : `${hours}h ago`;
+    }
+    const days = Math.floor(hours / 24);
+    return days === 1 ? "1 day ago" : `${days} days ago`;
+  }
+
+  _durationMinutes(iso) {
+    if (!iso) {
+      return 0;
+    }
+    const match = String(iso).match(
+      /^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/
+    );
+    if (!match) {
+      return 0;
+    }
+    const total =
+      Number(match[1] || 0) * 86400 +
+      Number(match[2] || 0) * 3600 +
+      Number(match[3] || 0) * 60 +
+      Number(match[4] || 0);
+    return Math.round(total / 60);
+  }
+
+  _summary() {
+    const entities = this._entities();
+    const leftOn = this._state(entities.left)?.state === "on";
+    const rightOn = this._state(entities.right)?.state === "on";
+    if (leftOn || rightOn) {
+      const side = leftOn ? "left" : "right";
+      return {
+        badge: "ACTIVE",
+        line1: "Active now",
+        line2: `${side === "left" ? "Left" : "Right"} · ${this._elapsedText(side)}`,
+      };
+    }
+    const sensor = this._state(this._sensorEntityId());
+    const attrs = sensor ? sensor.attributes : null;
+    if (sensor && sensor.state === "paused") {
+      const side = String(attrs?.current_last_side || "").toLowerCase();
+      return {
+        badge: "PAUSED",
+        line1: "Paused",
+        line2: side === "left" || side === "right" ? `${side === "left" ? "Left" : "Right"} · ${this._elapsedText(side)}` : "",
+      };
+    }
+    if (attrs && attrs.previous_start) {
+      const last = String(attrs.previous_last_side || "").toLowerCase();
+      const startMs = new Date(attrs.previous_start).getTime();
+      return {
+        badge: "LAST",
+        line1: Number.isFinite(startMs) ? this._relativeText(startMs) : "",
+        line2: `L${last === "left" ? "*" : ""} ${this._durationMinutes(attrs.previous_left_duration)}m · R${last === "right" ? "*" : ""} ${this._durationMinutes(attrs.previous_right_duration)}m`,
+      };
+    }
+    return { badge: "", line1: "No feeds yet", line2: "" };
+  }
+
   async _toggleSide(side, entityId, isOn) {
     this._error = "";
-    this._notice = "";
     try {
       if (isOn) {
         await this._hass.callService("switch", "turn_off", {
@@ -338,7 +385,274 @@ class HuckleberryFeedingCard extends HTMLElement {
     this._render();
   }
 
-  async _logBottle() {
+  _render() {
+    const root = this.shadowRoot;
+    if (!root) {
+      return;
+    }
+    const entities = this._entities();
+    const leftState = this._state(entities.left);
+    const rightState = this._state(entities.right);
+    const leftOn = leftState && leftState.state === "on";
+    const rightOn = rightState && rightState.state === "on";
+    const deviceId = this._deviceId();
+
+    const tile = (side, label, entityId, isOn) => {
+      const icon = isOn ? pauseSvg(20) : playSvg(20);
+      const button = entityId
+        ? `<button class="tbtn ${isOn ? "on" : ""}" data-entity="${entityId}" data-on="${isOn ? "true" : "false"}" data-side="${side}" aria-label="${label}">${icon}</button>`
+        : `<button class="tbtn" disabled aria-label="${label}">${icon}</button>`;
+      return `
+        <div class="stile ${isOn ? "on" : ""}">
+          <div class="tlabel">${label} breast</div>
+          <div class="elapsed" data-elapsed-side="${side}">${this._elapsedText(side)}</div>
+          <div class="estate">${this._sideStateText(side, isOn)}</div>
+          ${button}
+        </div>`;
+    };
+
+    const summary = this._summary();
+
+    root.innerHTML = `
+      <style>
+        :host { display: block; }
+        ha-card { overflow: hidden; }
+        .content { padding: 0; display: flex; flex-direction: column; gap: 12px; }
+        .shell { border-radius: 20px; overflow: hidden; background: var(--card-background-color, #fff); }
+        button.tile {
+          position: relative; overflow: hidden; color: #fff; width: 100%;
+          padding: 18px 20px 18px 84px; min-height: 96px; box-sizing: border-box;
+          display: flex; flex-direction: column; justify-content: center; text-align: left;
+          border: none; cursor: pointer; font-family: inherit; background: #ff7043;
+        }
+        .tile .wm { position: absolute; left: -14px; top: 50%; transform: translateY(-50%); opacity: 0.55; color: rgba(0,0,0,0.25); }
+        .tile .tt { font-size: 1.45rem; font-weight: 700; line-height: 1.15; }
+        .tile .ts { font-size: 1.05rem; margin-top: 4px; }
+        .tile .ts2 { font-size: 1.05rem; margin-top: 2px; }
+        .badge {
+          position: absolute; left: 14px; bottom: 12px;
+          background: rgba(0,0,0,0.28); color: #fff; font-size: 0.7rem; font-weight: 700;
+          padding: 3px 9px; border-radius: 999px; letter-spacing: 0.04em;
+        }
+        .panel-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.35s ease; }
+        .shell.open .panel-wrap { grid-template-rows: 1fr; }
+        .panel-inner { overflow: hidden; }
+        .panel { padding: 14px; }
+        .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .stile {
+          position: relative; border: 1px solid var(--divider-color, #e0e0e0);
+          border-radius: 16px; padding: 14px; min-height: 104px;
+          color: var(--primary-text-color, #212121);
+          background: var(--card-background-color, #fff);
+        }
+        .stile.on {
+          border-color: var(--primary-color, #03a9f4);
+          background: color-mix(in srgb, var(--primary-color, #03a9f4) 12%, var(--card-background-color, #fff));
+        }
+        .tlabel { font-size: 0.9rem; color: var(--secondary-text-color, #727272); }
+        .elapsed { font-size: 2rem; font-weight: 500; margin-top: 8px; font-variant-numeric: tabular-nums; }
+        .estate { font-size: 0.85rem; color: var(--secondary-text-color, #727272); margin-top: 2px; }
+        button.tbtn {
+          position: absolute; right: 12px; bottom: 12px;
+          width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+          border: 1px solid var(--divider-color, #e0e0e0);
+          background: var(--card-background-color, #fff);
+          color: var(--primary-text-color, #212121);
+          display: flex; align-items: center; justify-content: center;
+        }
+        button.tbtn.on {
+          background: var(--primary-color, #03a9f4); color: #fff; border-color: transparent;
+        }
+        button.tbtn:disabled { opacity: 0.5; cursor: default; }
+        .error { padding: 0 16px 16px; color: var(--error-color, #db4437); font-size: 0.9rem; }
+      </style>
+      <ha-card>
+        <div class="content">
+          <div class="shell ${this._expanded ? "open" : ""}">
+            <button class="tile tile-toggle" aria-label="Nursing">
+              <span class="wm">${dropletSvg(110)}</span>
+              <span class="tt">Nursing</span>
+              <span class="ts">${escapeHtml(summary.line1)}</span>
+              ${summary.line2 ? `<span class="ts2">${escapeHtml(summary.line2)}</span>` : ""}
+              ${summary.badge ? `<span class="badge">${escapeHtml(summary.badge)}</span>` : ""}
+            </button>
+            <div class="panel-wrap"><div class="panel-inner"><div class="panel">
+              <div class="tiles">
+                ${tile("left", "Left", entities.left, leftOn)}
+                ${tile("right", "Right", entities.right, rightOn)}
+              </div>
+            </div></div></div>
+          </div>
+          ${this._error ? `<div class="error">${escapeHtml(this._error)}</div>` : ""}
+        </div>
+      </ha-card>
+    `;
+
+    const tileToggle = root.querySelector("button.tile-toggle");
+    if (tileToggle) {
+      tileToggle.addEventListener("click", () => {
+        this._expanded = !this._expanded;
+        this._error = "";
+        this._render();
+      });
+    }
+    root.querySelectorAll("button.tbtn[data-entity]").forEach((button) => {
+      button.addEventListener("click", () => {
+        this._toggleSide(
+          button.dataset.side,
+          button.dataset.entity,
+          button.dataset.on === "true"
+        );
+      });
+    });
+  }
+}
+
+customElements.define("huckleberry-nursing-card", HuckleberryNursingCard);
+
+window.customCards = window.customCards || [];
+window.customCards.push({
+  type: "huckleberry-nursing-card",
+  name: "Huckleberry Nursing",
+  description: "Toggle nursing by side with live elapsed times.",
+  preview: true,
+});
+
+class HuckleberryBottleCard extends HTMLElement {
+  static getStubConfig() {
+    return { device_id: "", bottle_units: "oz" };
+  }
+
+  static getConfigForm() {
+    return {
+      schema: [
+        {
+          name: "device_id",
+          label: "Child device",
+          required: true,
+          selector: { device: { integration: "huckleberry" } },
+        },
+        { name: "name", label: "Name (optional)" },
+        {
+          name: "bottle_units",
+          label: "Bottle units",
+          selector: {
+            select: {
+              options: [
+                { value: "oz", label: "oz" },
+                { value: "ml", label: "ml" },
+              ],
+              mode: "box",
+            },
+          },
+        },
+      ],
+    };
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._hass = null;
+    this._config = {};
+    this._error = "";
+    this._notice = "";
+    this._expanded = false;
+    this._bottleType = "breast_milk";
+    this._render();
+  }
+
+  setConfig(config) {
+    if (!config) {
+      throw new Error("Invalid configuration");
+    }
+    this._config = config;
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  getCardSize() {
+    return 4;
+  }
+
+  _bottleUnit() {
+    return this._config.bottle_units === "ml" ? "ml" : "oz";
+  }
+
+  _deviceId() {
+    return this._config.device_id || "";
+  }
+
+  _state(entityId) {
+    if (!entityId || !this._hass) {
+      return null;
+    }
+    return this._hass.states[entityId] || null;
+  }
+
+  _sensorEntityId() {
+    const deviceId = this._deviceId();
+    if (!deviceId || !this._hass || !this._hass.entities) {
+      return "";
+    }
+    for (const [entityId, entry] of Object.entries(this._hass.entities)) {
+      if (
+        entry.device_id === deviceId &&
+        entry.platform === "huckleberry" &&
+        typeof entry.unique_id === "string" &&
+        entry.unique_id.endsWith("_bottle")
+      ) {
+        return entityId;
+      }
+    }
+    return "";
+  }
+
+  _relativeText(startMs) {
+    const diffSec = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+    if (diffSec < 60) {
+      return "just now";
+    }
+    const minutes = Math.floor(diffSec / 60);
+    if (minutes < 60) {
+      return `${minutes}m ago`;
+    }
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) {
+      const mins = minutes % 60;
+      return mins > 0 ? `${hours}h ${mins}m ago` : `${hours}h ago`;
+    }
+    const days = Math.floor(hours / 24);
+    return days === 1 ? "1 day ago" : `${days} days ago`;
+  }
+
+  _summary() {
+    const sensor = this._state(this._sensorEntityId());
+    const attrs = sensor ? sensor.attributes : null;
+    const startRaw = (attrs && attrs.time) || (sensor && sensor.state !== "unknown" ? sensor.state : null);
+    if (!sensor || !attrs || !startRaw) {
+      return { line1: "No bottles yet", line2: "" };
+    }
+    const startMs = new Date(startRaw).getTime();
+    if (!Number.isFinite(startMs)) {
+      return { line1: "No bottles yet", line2: "" };
+    }
+    let line2 = "";
+    if (attrs.amount !== null && attrs.amount !== undefined) {
+      const amount = parseFloat(String(attrs.amount));
+      const amountText = Number.isFinite(amount)
+        ? String(Math.round(amount * 100) / 100)
+        : String(attrs.amount);
+      line2 = `${amountText}${attrs.units || this._bottleUnit()}`;
+    }
+    return { line1: this._relativeText(startMs), line2 };
+  }
+
+  async _submit() {
     this._error = "";
     this._notice = "";
     const amount = Number(this.shadowRoot.querySelector(".amount").value);
@@ -367,16 +681,8 @@ class HuckleberryFeedingCard extends HTMLElement {
       return;
     }
     this._notice = "Logged bottle feed";
-    this._bottleOpen = false;
+    this._expanded = false;
     this._render();
-  }
-
-  _escape(text) {
-    return String(text)
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;");
   }
 
   _render() {
@@ -384,40 +690,11 @@ class HuckleberryFeedingCard extends HTMLElement {
     if (!root) {
       return;
     }
-    // Preserve the in-progress amount across re-renders, which happen
-    // on every Home Assistant state update. Type and units live in
-    // instance variables, so they survive on their own.
+    const wasOpen = root.querySelector(".shell.open") !== null;
     const amountInput = root.querySelector(".amount");
-    const savedAmount = amountInput ? amountInput.value : null;
-    const entities = this._entities();
-    const leftState = this._state(entities.left);
-    const rightState = this._state(entities.right);
-    const leftOn = leftState && leftState.state === "on";
-    const rightOn = rightState && rightState.state === "on";
-    const deviceId = this._deviceId();
-    const title =
-      this._config.name ||
-      (deviceId &&
-        this._hass &&
-        this._hass.devices &&
-        this._hass.devices[deviceId]
-          ? this._hass.devices[deviceId].name
-          : null) ||
-      "Feeding";
+    const savedAmount = wasOpen && amountInput ? amountInput.value : null;
 
-    const tile = (side, label, entityId, isOn) => {
-      const icon = isOn ? pauseSvg(20) : playSvg(20);
-      const button = entityId
-        ? `<button class="tbtn ${isOn ? "on" : ""}" data-entity="${entityId}" data-on="${isOn ? "true" : "false"}" data-side="${side}" aria-label="${label}">${icon}</button>`
-        : `<button class="tbtn" disabled aria-label="${label}">${icon}</button>`;
-      return `
-        <div class="tile ${isOn ? "on" : ""}">
-          <div class="tlabel">${label} breast</div>
-          <div class="elapsed" data-elapsed-side="${side}">${this._elapsedText(side)}</div>
-          <div class="estate">${this._sideStateText(side, isOn)}</div>
-          ${button}
-        </div>`;
-    };
+    const deviceId = this._deviceId();
 
     const radioGroup = (group, options, current) => `
       <div class="radios" role="radiogroup">
@@ -429,70 +706,29 @@ class HuckleberryFeedingCard extends HTMLElement {
           .join("")}
       </div>`;
 
-    const bottlePanel = this._bottleOpen
-      ? `
-          <div class="bottle">
-            <div class="field">
-              <label>Amount (${this._bottleUnit()})</label>
-              <div class="stepper">
-                <button class="step-btn" data-dir="-1" aria-label="Decrease amount">&#8722;</button>
-                <input class="amount" type="number" min="0" step="any" value="${this._bottleUnit() === "ml" ? "120" : "4"}" />
-                <button class="step-btn" data-dir="1" aria-label="Increase amount">+</button>
-              </div>
-            </div>
-            <div class="field">
-              <label>Type</label>
-              ${radioGroup("type", BOTTLE_TYPES, this._bottleType)}
-            </div>
-            <button class="log">Submit</button>
-          </div>`
-      : "";
+    const summary = this._summary();
 
     root.innerHTML = `
       <style>
         :host { display: block; }
         ha-card { overflow: hidden; }
-        .content { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-        .title { font-size: 1.1rem; font-weight: 500; }
-        .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        .tile {
-          position: relative; border: 1px solid var(--divider-color, #e0e0e0);
-          border-radius: 16px; padding: 14px; min-height: 104px;
-          color: var(--primary-text-color, #212121);
-          background: var(--card-background-color, #fff);
+        .content { padding: 0; display: flex; flex-direction: column; gap: 12px; }
+        .shell { border-radius: 20px; overflow: hidden; background: var(--card-background-color, #fff); }
+        button.tile {
+          position: relative; overflow: hidden; color: #fff; width: 100%;
+          padding: 18px 20px 18px 84px; min-height: 96px; box-sizing: border-box;
+          display: flex; flex-direction: column; justify-content: center; text-align: left;
+          border: none; cursor: pointer; font-family: inherit; background: #ff7043;
         }
-        .tile.on {
-          border-color: var(--primary-color, #03a9f4);
-          background: color-mix(in srgb, var(--primary-color, #03a9f4) 12%, var(--card-background-color, #fff));
-        }
-        .tlabel { font-size: 0.9rem; color: var(--secondary-text-color, #727272); }
-        .elapsed { font-size: 2rem; font-weight: 500; margin-top: 8px; font-variant-numeric: tabular-nums; }
-        .estate { font-size: 0.85rem; color: var(--secondary-text-color, #727272); margin-top: 2px; }
-        button.tbtn {
-          position: absolute; right: 12px; bottom: 12px;
-          width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
-          border: 1px solid var(--divider-color, #e0e0e0);
-          background: var(--card-background-color, #fff);
-          color: var(--primary-text-color, #212121);
-          display: flex; align-items: center; justify-content: center;
-        }
-        button.tbtn.on {
-          background: var(--primary-color, #03a9f4); color: #fff; border-color: transparent;
-        }
-        button.tbtn:disabled { opacity: 0.5; cursor: default; }
-        button.bottle-tile {
-          display: flex; align-items: center; gap: 12px; width: 100%;
-          border: 1px solid var(--divider-color, #e0e0e0); border-radius: 16px;
-          padding: 14px; cursor: pointer;
-          background: var(--card-background-color, #fff);
-          color: var(--primary-text-color, #212121); font-size: 1rem;
-        }
-        button.bottle-tile.on {
-          border-color: var(--primary-color, #03a9f4);
-          background: color-mix(in srgb, var(--primary-color, #03a9f4) 12%, var(--card-background-color, #fff));
-        }
-        .bottle-tile .bt-label { flex: 1; text-align: left; }
-        .bottle-tile .chev { color: var(--secondary-text-color, #727272); font-size: 1.3rem; }
+        .tile .wm { position: absolute; left: -14px; top: 50%; transform: translateY(-50%) rotate(-32deg); opacity: 0.55; color: rgba(0,0,0,0.25); }
+        .tile .tt { font-size: 1.45rem; font-weight: 700; line-height: 1.15; }
+        .tile .ts { font-size: 1.05rem; margin-top: 4px; }
+        .tile .ts2 { font-size: 1.05rem; margin-top: 2px; }
+        .tile .alarm { position: absolute; top: 12px; right: 14px; color: #fff; }
+        .panel-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.35s ease; }
+        .shell.open .panel-wrap { grid-template-rows: 1fr; }
+        .panel-inner { overflow: hidden; }
+        .panel { padding: 14px; }
         .bottle { display: flex; flex-direction: column; gap: 12px; }
         .field { display: flex; flex-direction: column; gap: 4px; width: 100%; }
         .field label { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
@@ -519,25 +755,44 @@ class HuckleberryFeedingCard extends HTMLElement {
         button.radio.selected {
           background: var(--primary-color, #03a9f4); color: #fff; border-color: transparent;
         }
-        .notice { color: var(--primary-text-color, #212121); font-size: 0.9rem; }
         button.log {
-          padding: 10px 14px; border-radius: 8px; cursor: pointer;
+          padding: 12px 14px; border-radius: 8px; cursor: pointer; width: 100%;
           border: 1px solid transparent;
           background: var(--primary-color, #03a9f4); color: #fff; font-size: 1rem;
         }
-        .error { color: var(--error-color, #db4437); font-size: 0.9rem; }
+        .error { padding: 0 16px 16px; color: var(--error-color, #db4437); font-size: 0.9rem; }
+        .notice { padding: 0 16px 16px; color: var(--primary-text-color, #212121); font-size: 0.9rem; }
       </style>
       <ha-card>
         <div class="content">
-          ${this._config.show_title === false ? "" : `<div class="title">${this._escape(title)}</div>`}
-          <div class="tiles">
-            ${tile("left", "Left", entities.left, leftOn)}
-            ${tile("right", "Right", entities.right, rightOn)}
+          <div class="shell ${this._expanded ? "open" : ""}">
+            <button class="tile tile-toggle" aria-label="Bottle">
+              <span class="wm">${bottleSvg(110)}</span>
+              <span class="alarm" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7" /><path d="M12 9.5v3.5l2.5 2" /><path d="M12 2.5 9.5 5M12 2.5 14.5 5" /></svg></span>
+              <span class="tt">Bottle</span>
+              <span class="ts">${escapeHtml(summary.line1)}</span>
+              ${summary.line2 ? `<span class="ts2">${escapeHtml(summary.line2)}</span>` : ""}
+            </button>
+            <div class="panel-wrap"><div class="panel-inner"><div class="panel">
+              <div class="bottle">
+                <div class="field">
+                  <label>Amount (${this._bottleUnit()})</label>
+                  <div class="stepper">
+                    <button class="step-btn" data-dir="-1" aria-label="Decrease amount">&#8722;</button>
+                    <input class="amount" type="number" min="0" step="any" value="${this._bottleUnit() === "ml" ? "120" : "4"}" />
+                    <button class="step-btn" data-dir="1" aria-label="Increase amount">+</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Type</label>
+                  ${radioGroup("type", BOTTLE_TYPES, this._bottleType)}
+                </div>
+                <button class="log">Submit</button>
+              </div>
+            </div></div></div>
           </div>
-          <button class="bottle-tile bottle-toggle ${this._bottleOpen ? "on" : ""}" aria-label="Log bottle feed">${bottleSvg(28)}<span class="bt-label">Log bottle feed</span><span class="chev">&#8250;</span></button>
-          ${bottlePanel}
-          ${this._error ? `<div class="error">${this._escape(this._error)}</div>` : ""}
-          ${this._notice ? `<div class="notice">${this._escape(this._notice)}</div>` : ""}
+          ${this._error ? `<div class="error">${escapeHtml(this._error)}</div>` : ""}
+          ${this._notice ? `<div class="notice">${escapeHtml(this._notice)}</div>` : ""}
         </div>
       </ha-card>
     `;
@@ -549,19 +804,10 @@ class HuckleberryFeedingCard extends HTMLElement {
       }
     }
 
-    root.querySelectorAll("button.tbtn[data-entity]").forEach((button) => {
-      button.addEventListener("click", () => {
-        this._toggleSide(
-          button.dataset.side,
-          button.dataset.entity,
-          button.dataset.on === "true"
-        );
-      });
-    });
-    const bottleToggle = root.querySelector("button.bottle-toggle");
-    if (bottleToggle) {
-      bottleToggle.addEventListener("click", () => {
-        this._bottleOpen = !this._bottleOpen;
+    const tileToggle = root.querySelector("button.tile-toggle");
+    if (tileToggle) {
+      tileToggle.addEventListener("click", () => {
+        this._expanded = !this._expanded;
         this._notice = "";
         this._error = "";
         this._render();
@@ -588,20 +834,20 @@ class HuckleberryFeedingCard extends HTMLElement {
     });
     const logButton = root.querySelector("button.log");
     if (logButton) {
-      logButton.addEventListener("click", () => this._logBottle());
+      logButton.addEventListener("click", () => this._submit());
     }
   }
 }
 
-customElements.define("huckleberry-feeding-card", HuckleberryFeedingCard);
+customElements.define("huckleberry-bottle-card", HuckleberryBottleCard);
 
-window.customCards = window.customCards || [];
 window.customCards.push({
-  type: "huckleberry-feeding-card",
-  name: "Huckleberry Feeding",
-  description: "Toggle nursing by side and log bottle feeds.",
+  type: "huckleberry-bottle-card",
+  name: "Huckleberry Bottle",
+  description: "Log bottle feeds with amount and type.",
   preview: true,
 });
+
 
 function escapeHtml(text) {
   return String(text)
@@ -638,7 +884,7 @@ const POO_COLORS = [
 
 class HuckleberryDiaperCard extends HTMLElement {
   static getStubConfig() {
-    return { device_id: "", show_title: true };
+    return { device_id: "" };
   }
 
   static getConfigForm() {
@@ -651,7 +897,6 @@ class HuckleberryDiaperCard extends HTMLElement {
           selector: { device: { integration: "huckleberry" } },
         },
         { name: "name", label: "Name (optional)" },
-        { name: "show_title", label: "Show title", selector: { boolean: {} } },
       ],
     };
   }
@@ -755,15 +1000,6 @@ class HuckleberryDiaperCard extends HTMLElement {
       return;
     }
     const deviceId = this._config.device_id || "";
-    const title =
-      this._config.name ||
-      (deviceId &&
-        this._hass &&
-        this._hass.devices &&
-        this._hass.devices[deviceId]
-          ? this._hass.devices[deviceId].name
-          : null) ||
-      "Diaper";
 
     const colorField =
       this._mode === "pee"
@@ -805,8 +1041,7 @@ class HuckleberryDiaperCard extends HTMLElement {
       <style>
         :host { display: block; }
         ha-card { overflow: hidden; }
-        .content { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-        .title { font-size: 1.1rem; font-weight: 500; }
+        .content { padding: 0; display: flex; flex-direction: column; gap: 12px; }
         .row { display: flex; gap: 8px; }
         button.mode {
           flex: 1; padding: 14px 8px; border-radius: 12px; cursor: pointer;
@@ -821,6 +1056,7 @@ class HuckleberryDiaperCard extends HTMLElement {
         }
         button.mode svg { display: block; }
         .panel { display: flex; flex-direction: column; gap: 12px; }
+        .panel { padding: 0 16px 16px; }
         .field { display: flex; flex-direction: column; gap: 6px; }
         .field label { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
         .field input {
@@ -851,12 +1087,11 @@ class HuckleberryDiaperCard extends HTMLElement {
           border: 1px solid transparent;
           background: var(--primary-color, #03a9f4); color: #fff; font-size: 1rem;
         }
-        .error { color: var(--error-color, #db4437); font-size: 0.9rem; }
-        .notice { color: var(--primary-text-color, #212121); font-size: 0.9rem; }
+        .error { padding: 0 16px 16px; color: var(--error-color, #db4437); font-size: 0.9rem; }
+        .notice { padding: 0 16px 16px; color: var(--primary-text-color, #212121); font-size: 0.9rem; }
       </style>
       <ha-card>
         <div class="content">
-          ${this._config.show_title === false ? "" : `<div class="title">${escapeHtml(title)}</div>`}
           <div class="row">
             ${DIAPER_MODES.map(
               ([value, label, icon]) =>
@@ -933,7 +1168,7 @@ const GROWTH_FIELDS = [
 
 class HuckleberryGrowthCard extends HTMLElement {
   static getStubConfig() {
-    return { device_id: "", units: "metric", show_title: true };
+    return { device_id: "", units: "metric" };
   }
 
   static getConfigForm() {
@@ -959,7 +1194,6 @@ class HuckleberryGrowthCard extends HTMLElement {
             },
           },
         },
-        { name: "show_title", label: "Show title", selector: { boolean: {} } },
       ],
     };
   }
@@ -1099,15 +1333,6 @@ class HuckleberryGrowthCard extends HTMLElement {
     }
 
     const deviceId = this._config.device_id || "";
-    const title =
-      this._config.name ||
-      (deviceId &&
-        this._hass &&
-        this._hass.devices &&
-        this._hass.devices[deviceId]
-          ? this._hass.devices[deviceId].name
-          : null) ||
-      "Growth";
 
     const panel = this._expanded
       ? `
@@ -1147,8 +1372,7 @@ class HuckleberryGrowthCard extends HTMLElement {
       <style>
         :host { display: block; }
         ha-card { overflow: hidden; }
-        .content { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-        .title { font-size: 1.1rem; font-weight: 500; }
+        .content { padding: 0; display: flex; flex-direction: column; gap: 12px; }
         button.growth-toggle {
           padding: 16px 8px; border-radius: 12px; cursor: pointer;
           border: 1px solid var(--divider-color, #e0e0e0);
@@ -1160,6 +1384,7 @@ class HuckleberryGrowthCard extends HTMLElement {
           background: var(--primary-color, #03a9f4); border-color: transparent; color: #fff;
         }
         .panel { display: flex; flex-direction: column; gap: 12px; }
+        .panel { padding: 0 16px 16px; }
         .field { display: flex; flex-direction: column; gap: 4px; width: 100%; }
         .field label { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
         .stepper { display: flex; gap: 8px; }
@@ -1181,12 +1406,11 @@ class HuckleberryGrowthCard extends HTMLElement {
           background: var(--primary-color, #03a9f4); color: #fff; font-size: 1rem;
         }
         .unit-cap { align-self: center; color: var(--secondary-text-color, #727272); font-size: 0.85rem; }
-        .error { color: var(--error-color, #db4437); font-size: 0.9rem; }
-        .notice { color: var(--primary-text-color, #212121); font-size: 0.9rem; }
+        .error { padding: 0 16px 16px; color: var(--error-color, #db4437); font-size: 0.9rem; }
+        .notice { padding: 0 16px 16px; color: var(--primary-text-color, #212121); font-size: 0.9rem; }
       </style>
       <ha-card>
         <div class="content">
-          ${this._config.show_title === false ? "" : `<div class="title">${escapeHtml(title)}</div>`}
           <button class="growth-toggle ${this._expanded ? "selected" : ""}" aria-label="Log growth">${rulerSvg(34)}</button>
           ${panel}
           ${this._error ? `<div class="error">${escapeHtml(this._error)}</div>` : ""}
@@ -1270,7 +1494,7 @@ const HISTORY_RANGES = {
 
 class HuckleberryHistoryCard extends HTMLElement {
   static getStubConfig() {
-    return { device_id: "", rows: 5, show_title: true };
+    return { device_id: "", rows: 5 };
   }
 
   static getConfigForm() {
@@ -1288,7 +1512,6 @@ class HuckleberryHistoryCard extends HTMLElement {
           label: "Rows shown",
           selector: { number: { min: 1, max: 20, mode: "box" } },
         },
-        { name: "show_title", label: "Show title", selector: { boolean: {} } },
       ],
     };
   }
@@ -1398,15 +1621,6 @@ class HuckleberryHistoryCard extends HTMLElement {
       return;
     }
     const deviceId = this._config.device_id || "";
-    const title =
-      this._config.name ||
-      (deviceId &&
-        this._hass &&
-        this._hass.devices &&
-        this._hass.devices[deviceId]
-          ? this._hass.devices[deviceId].name
-          : null) ||
-      "History";
 
     const rowCount = this._rowCount();
     const visible = this._rows.slice(0, rowCount);
@@ -1440,8 +1654,7 @@ class HuckleberryHistoryCard extends HTMLElement {
       <style>
         :host { display: block; }
         ha-card { overflow: hidden; }
-        .content { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-        .title { font-size: 1.1rem; font-weight: 500; }
+        .content { padding: 0; display: flex; flex-direction: column; gap: 12px; }
         .tabs { display: flex; gap: 8px; }
         button.tab {
           flex: 1; padding: 12px 8px; border-radius: 12px; cursor: pointer;
@@ -1453,15 +1666,14 @@ class HuckleberryHistoryCard extends HTMLElement {
         button.tab.selected {
           background: var(--primary-color, #03a9f4); border-color: transparent; color: #fff;
         }
-        .range, .loading { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
+        .range, .loading { padding: 0 16px; font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
         table { width: 100%; border-collapse: collapse; color: var(--primary-text-color, #212121); }
         th { font-size: 0.8rem; font-weight: 500; color: var(--secondary-text-color, #727272); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--divider-color, #e0e0e0); }
         td { font-size: 0.95rem; padding: 10px 8px; border-bottom: 1px solid var(--divider-color, #e0e0e0); vertical-align: top; }
-        .error { color: var(--error-color, #db4437); font-size: 0.9rem; }
+        .error { padding: 0 16px 16px; color: var(--error-color, #db4437); font-size: 0.9rem; }
       </style>
       <ha-card>
         <div class="content">
-          ${this._config.show_title === false ? "" : `<div class="title">${escapeHtml(title)}</div>`}
           <div class="tabs" role="radiogroup" aria-label="History type">
             ${HISTORY_TABS.map(
               ([value, label, icon]) =>
