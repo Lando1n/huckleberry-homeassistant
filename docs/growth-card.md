@@ -8,8 +8,6 @@ The growth card is registered automatically when the integration loads, so it ap
 
 ![Huckleberry Growth card with imperial units](images/growth-card-imperial.png)
 
-The card takes a `show_title` option (default true) that hides the child name heading when set to false.
-
 Tap the ruler button to open the measurement panel. Enter any combination of weight, height, and head circumference (at least one is required) using the plus and minus steppers or by typing, then submit. Measurements are rounded to two decimal places. Amounts left empty are not logged. The `units` card setting chooses metric (kg, cm) or imperial (lb/in). Metric steps are 0.1 kg, 1 cm, and 0.5 cm. Imperial weight is entered as pounds and ounces (stepping ounces past 15 carries into pounds), and height and head step by 0.5 in. Imperial weights display as pounds and ounces in history. Point `device_id` at the child device, or pick it in the visual editor when you add the card. No YAML is required.
 
 ```yaml

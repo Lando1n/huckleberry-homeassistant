@@ -51,11 +51,12 @@ The badge at the top of this page opens the repository in your Marketplace. On H
 
 ## Dashboard Cards
 
-The integration ships four Lovelace cards:
+The integration ships five Lovelace cards:
 
 | Card | What it does | Docs |
 | --- | --- | --- |
-| Huckleberry Feeding | Toggle nursing per side, log bottle feeds | [Feeding card](docs/feeding-card.md) |
+| Huckleberry Nursing | Toggle nursing per side with live elapsed | [Nursing card](docs/nursing-card.md) |
+| Huckleberry Bottle | Log bottle feeds | [Bottle card](docs/bottle-card.md) |
 | Huckleberry Diaper | Log pee, poo, or both diapers with size and colour | [Diaper card](docs/diaper-card.md) |
 | Huckleberry Growth | Log weight, height, and head circumference | [Growth card](docs/growth-card.md) |
 | Huckleberry History | Browse feeding, diaper, and growth history | [History card](docs/history-card.md) |

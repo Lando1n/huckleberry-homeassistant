@@ -1,0 +1,1 @@
+The combined Huckleberry Feeding card is replaced by separate Huckleberry Nursing and Huckleberry Bottle cards. Dashboards using `custom:huckleberry-feeding-card` need to switch to the new card types.
