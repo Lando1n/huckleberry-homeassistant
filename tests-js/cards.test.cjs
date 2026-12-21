@@ -394,19 +394,28 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   dRoot.querySelector('button.mode[data-mode="poo"]').click();
   await tick();
   check("panel opens on poo tap", dRoot.querySelector("button.submit") !== null);
+  const whenInput0 = dRoot.querySelector(".when-datetime");
+  check(
+    "when defaults to now",
+    whenInput0 !== null && Math.abs(new Date(whenInput0.value) - Date.now()) < 120000,
+    whenInput0 && whenInput0.value
+  );
   check("size buttons present", dRoot.querySelectorAll("button.size-btn").length === 3);
   check("colour swatches present for poo", dRoot.querySelectorAll("button.swatch").length === 6);
   dRoot.querySelector('button.size-btn[data-size="little"]').click();
   await tick();
   dRoot.querySelector('button.swatch[data-color="green"]').click();
   await tick();
+  const whenInput = dRoot.querySelector(".when-datetime");
+  whenInput.value = "2026-01-01T08:30";
+  whenInput.dispatchEvent(new window.Event("input", { bubbles: true }));
   calls.length = 0;
   dRoot.querySelector("button.submit").click();
   await tick();
   let dc = calls.find((c) => c.service === "log_diaper_poo");
   check(
     "poo submit payload",
-    dc && dc.domain === "huckleberry" && dc.data.device_id === "dev1" && dc.data.poo_amount === "little" && dc.data.color === "green" && !("pee_amount" in dc.data),
+    dc && dc.domain === "huckleberry" && dc.data.device_id === "dev1" && dc.data.poo_amount === "little" && dc.data.color === "green" && dc.data.start_time === new Date("2026-01-01T08:30").toISOString() && !("pee_amount" in dc.data),
     JSON.stringify(calls)
   );
   check("panel collapses after poo success", dRoot.querySelector("button.submit") === null);

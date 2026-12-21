@@ -665,9 +665,16 @@ class HuckleberryDiaperCard extends HTMLElement {
     this._expanded = false;
     this._size = "medium";
     this._color = "yellow";
+    this._when = this._nowInputValue();
     this._error = "";
     this._notice = "";
     this._render();
+  }
+
+  _nowInputValue() {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
   }
 
   setConfig(config) {
@@ -698,18 +705,31 @@ class HuckleberryDiaperCard extends HTMLElement {
     }
     const size = this._size;
     const color = this._color;
+    let startTime;
+    if (this._when) {
+      const parsed = new Date(this._when);
+      if (!Number.isFinite(parsed.getTime())) {
+        this._error = "Enter a valid date and time.";
+        this._render();
+        return;
+      }
+      startTime = parsed.toISOString();
+    }
+    const timeData = startTime ? { start_time: startTime } : {};
     const labels = { pee: "pee", poo: "poo", both: "pee and poo" };
     try {
       if (this._mode === "pee") {
         await this._hass.callService("huckleberry", "log_diaper_pee", {
           device_id: deviceId,
           pee_amount: size,
+          ...timeData,
         });
       } else if (this._mode === "poo") {
         await this._hass.callService("huckleberry", "log_diaper_poo", {
           device_id: deviceId,
           poo_amount: size,
           color,
+          ...timeData,
         });
       } else {
         await this._hass.callService("huckleberry", "log_diaper_both", {
@@ -717,6 +737,7 @@ class HuckleberryDiaperCard extends HTMLElement {
           pee_amount: size,
           poo_amount: size,
           color,
+          ...timeData,
         });
       }
       this._notice = `Logged ${labels[this._mode]} diaper`;
@@ -763,6 +784,10 @@ class HuckleberryDiaperCard extends HTMLElement {
         ? `
           <div class="panel">
             <div class="field">
+              <label>When</label>
+              <input class="when-datetime" type="datetime-local" step="60" value="${escapeHtml(this._when)}" />
+            </div>
+            <div class="field">
               <label>Size</label>
               <div class="row-picker">
                 ${DIAPER_SIZES.map(
@@ -798,6 +823,11 @@ class HuckleberryDiaperCard extends HTMLElement {
         .panel { display: flex; flex-direction: column; gap: 12px; }
         .field { display: flex; flex-direction: column; gap: 6px; }
         .field label { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
+        .field input {
+          padding: 8px; border-radius: 6px; border: 1px solid var(--divider-color, #e0e0e0);
+          background: var(--card-background-color, #fff);
+          color: var(--primary-text-color, #212121); font-size: 1rem; width: 100%; box-sizing: border-box;
+        }
         .row-picker { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
         button.size-btn {
           width: 48px; height: 48px; border-radius: 50%; cursor: pointer;
@@ -842,6 +872,7 @@ class HuckleberryDiaperCard extends HTMLElement {
 
     root.querySelectorAll("button.mode").forEach((button) => {
       button.addEventListener("click", () => {
+        const wasExpanded = this._expanded;
         if (this._mode === button.dataset.mode && this._expanded) {
           this._mode = null;
           this._expanded = false;
@@ -849,11 +880,20 @@ class HuckleberryDiaperCard extends HTMLElement {
           this._mode = button.dataset.mode;
           this._expanded = true;
         }
+        if (!wasExpanded && this._expanded) {
+          this._when = this._nowInputValue();
+        }
         this._notice = "";
         this._error = "";
         this._render();
       });
     });
+    const whenInput = root.querySelector(".when-datetime");
+    if (whenInput) {
+      whenInput.addEventListener("input", (event) => {
+        this._when = event.target.value;
+      });
+    }
     root.querySelectorAll("button.size-btn").forEach((button) => {
       button.addEventListener("click", () => {
         this._size = button.dataset.size;
