@@ -11,8 +11,8 @@ One shipped file registers four custom elements. Keep it that way: one bundle, o
 
 - `huckleberry-nursing-card` — orange summary tile sliding out to stat tiles per side with live elapsed times.
 - `huckleberry-bottle-card` — orange summary tile sliding out to the bottle logging panel.
-- `huckleberry-diaper-card` — icon mode buttons (droplet, traced poo silhouette, both), expanding panel with size circle icons and colour swatches.
-- `huckleberry-growth-card` — collapsed ruler button expanding to weight/height/head steppers.
+- `huckleberry-diaper-card` — yellow summary tile sliding out to icon mode buttons (droplet, traced poo silhouette, both) panel with When override, size circle icons, and colour swatches.
+- `huckleberry-growth-card` — green summary tile sliding out to weight/height/head steppers.
 - `huckleberry-history-card` — silhouette icon tabs (bottle, poo, ruler), static padded tables. Read-only for now.
 
 Registration lives in `custom_components/huckleberry/__init__.py`: `_async_register_frontend_card` serves the file at `/huckleberry-cards.js` and registers `?v=<manifest version>` with the frontend. The two halves retry independently on every entry setup until they succeed, because `hass.http` and the frontend registry are not guaranteed to exist on first run. The manifest declares `after_dependencies: ["http"]` (hassfest requires it). Never add a `frontend` dependency: the PHCC test environment has no `hass_frontend` package and every test then fails in setup.

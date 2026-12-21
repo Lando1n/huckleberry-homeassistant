@@ -52,8 +52,8 @@ Card patterns to reuse:
 - `device_id` is the primary config. Nursing additionally derives switch and nursing-sensor entities from the device registry by unique-ID suffix, with explicit entity overrides.
 - Nursing: orange summary tile sliding out to stat tiles per side with live elapsed time. Elapsed prefers the nursing sensor `current_start`; a persisted per-side local start in `localStorage` is the fallback and survives app reloads. Play behavior is state-aware: start, switch side, or resume. Pause-looking button actually completes the session (open validation item, see below). Summary line reflects the live session when one is running, otherwise the last completed feed.
 - Bottle: orange summary tile sliding out to the bottle panel. Card-level `bottle_units` config (default oz), stepper amounts (1 oz / 10 ml), Breast Milk default selected and listed first, Submit button.
-- Diaper: icon mode buttons (droplet outline, traced poo silhouette, both), expanding panel with size circle icons and colour swatches, Submit button.
-- Growth: collapsed ruler button expanding to weight/height/head steppers. Units are card config (`units`, metric default). Values round to two decimals on submit. At least one measurement required; empty fields omitted.
+- Diaper: yellow summary tile (last diaper from the diaper sensor) sliding out to icon mode buttons (droplet outline, traced poo silhouette, both), When override, size circle icons, and colour swatches. Submit button.
+- Growth: green summary tile (last measurement from the growth sensor) sliding out to weight/height/head steppers. Units are card config (`units`, metric default). Values round to two decimals on submit. At least one measurement required; empty fields omitted.
 - History: silhouette icon tabs, tables with a configurable fixed row count (`rows`, default 5) padded with blank rows, ranges 7 days (feeding/diaper) and 30 days (growth) server-side. Read-only for now; see the library spike below.
 - Growth measurements display at two decimal places everywhere on cards (history rows server-side, growth steppers and submitted values client-side).
 

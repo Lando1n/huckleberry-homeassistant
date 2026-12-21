@@ -54,6 +54,24 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
           type: "Bottle",
         },
       },
+      "sensor.kid_diaper": {
+        state: new Date(Date.now() - 12240000).toISOString(),
+        attributes: {
+          time: new Date(Date.now() - 12240000).toISOString(),
+          type: "Pee",
+        },
+      },
+      "sensor.kid_growth": {
+        state: new Date(Date.now() - 82080000).toISOString(),
+        attributes: {
+          weight: 7.5,
+          weight_unit: "kg",
+          height: 68,
+          height_unit: "cm",
+          head_circumference: 42,
+          head_unit: "hcm",
+        },
+      },
       "sensor.kid_nursing": {
         state: "active",
         attributes: {
@@ -70,6 +88,8 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
         unique_id: "child1_nursing_left",
       },
       "sensor.kid_nursing": { device_id: "dev1", platform: "huckleberry", unique_id: "child1_nursing" },
+      "sensor.kid_diaper": { device_id: "dev1", platform: "huckleberry", unique_id: "child1_diaper" },
+      "sensor.kid_growth": { device_id: "dev1", platform: "huckleberry", unique_id: "child1_growth" },
       "sensor.kid_bottle": { device_id: "dev1", platform: "huckleberry", unique_id: "child1_bottle" },
       "switch.kid_nursing_right": {
         device_id: "dev1",
@@ -376,6 +396,11 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   let dRoot = dEl.shadowRoot;
 
   check("no title heading on diaper card", dRoot.querySelector(".title") === null);
+  check(
+    "diaper tile summary from sensor",
+    dRoot.querySelector(".tile .ts2") !== null && dRoot.querySelector(".tile .ts2").textContent.trim() === "Pee",
+    dRoot.querySelector(".tile .ts2") && dRoot.querySelector(".tile .ts2").textContent.trim()
+  );
   check("diaper mode buttons", dRoot.querySelectorAll("button.mode").length === 3);
   check(
     "mode buttons are SVG icons with labels",
@@ -388,12 +413,15 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     "both button shows two icons",
     dRoot.querySelector('button.mode[data-mode="both"]').querySelectorAll("svg").length === 2
   );
-  check("no panel before mode tapped", dRoot.querySelector("button.submit") === null);
+  check("diaper panel closed initially", !dRoot.querySelector(".shell").classList.contains("open"));
 
   // Poo: tap icon -> panel with size icons and colour swatches
+  dRoot.querySelector("button.tile-toggle").click();
+  await tick();
+  check("panel opens on tile tap", dRoot.querySelector(".shell").classList.contains("open"));
+  check("what label above modes", dRoot.textContent.includes("What"));
   dRoot.querySelector('button.mode[data-mode="poo"]').click();
   await tick();
-  check("panel opens on poo tap", dRoot.querySelector("button.submit") !== null);
   const whenInput0 = dRoot.querySelector(".when-datetime");
   check(
     "when defaults to now",
@@ -418,10 +446,12 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     dc && dc.domain === "huckleberry" && dc.data.device_id === "dev1" && dc.data.poo_amount === "little" && dc.data.color === "green" && dc.data.start_time === new Date("2026-01-01T08:30").toISOString() && !("pee_amount" in dc.data),
     JSON.stringify(calls)
   );
-  check("panel collapses after poo success", dRoot.querySelector("button.submit") === null);
+  check("panel collapses after poo success", !dRoot.querySelector(".shell").classList.contains("open"));
   check("poo notice shown", dRoot.innerHTML.includes("Logged poo diaper"));
 
   // Pee: no colour swatches in panel
+  dRoot.querySelector("button.tile-toggle").click();
+  await tick();
   dRoot.querySelector('button.mode[data-mode="pee"]').click();
   await tick();
   check("no colour swatches for pee", dRoot.querySelectorAll("button.swatch").length === 0);
@@ -439,6 +469,8 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   check("pee notice shown", dRoot.innerHTML.includes("Logged pee diaper"));
 
   // Both: size/colour selections carry over from previous modes (big/green)
+  dRoot.querySelector("button.tile-toggle").click();
+  await tick();
   dRoot.querySelector('button.mode[data-mode="both"]').click();
   await tick();
   check("colour swatches present for both", dRoot.querySelectorAll("button.swatch").length === 6);
@@ -452,18 +484,21 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     JSON.stringify(calls)
   );
 
-  // Tapping the selected mode again collapses the panel
-  dRoot.querySelector('button.mode[data-mode="both"]').click();
+  // Tile tap toggles the panel open and closed
+  dRoot.querySelector("button.tile-toggle").click();
   await tick();
-  dRoot.querySelector('button.mode[data-mode="both"]').click();
+  check("tile tap reopens panel", dRoot.querySelector(".shell").classList.contains("open"));
+  dRoot.querySelector("button.tile-toggle").click();
   await tick();
-  check("re-tap selected mode collapses panel", dRoot.querySelector("button.submit") === null);
+  check("tile tap again collapses panel", !dRoot.querySelector(".shell").classList.contains("open"));
 
   // No device configured: error, no call
   const dEl2 = document.createElement("huckleberry-diaper-card");
   dEl2.setConfig({ device_id: "" });
   document.body.appendChild(dEl2);
   dEl2.hass = hass;
+  await tick();
+  dEl2.shadowRoot.querySelector("button.tile-toggle").click();
   await tick();
   dEl2.shadowRoot.querySelector('button.mode[data-mode="pee"]').click();
   await tick();
@@ -503,9 +538,14 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   await tick();
   let gRoot = gEl.shadowRoot;
   check("no title heading on growth card", gRoot.querySelector(".title") === null);
-  check("growth collapsed initially", gRoot.querySelector("button.submit") === null);
+  check(
+    "growth tile summary from sensor",
+    gRoot.querySelector(".tile .ts2") !== null && gRoot.querySelector(".tile .ts2").textContent.includes("7.50 kg"),
+    gRoot.querySelector(".tile .ts2") && gRoot.querySelector(".tile .ts2").textContent.trim()
+  );
+  check("growth panel closed initially", !gRoot.querySelector(".shell").classList.contains("open"));
 
-  gRoot.querySelector("button.growth-toggle").click();
+  gRoot.querySelector("button.tile-toggle").click();
   await tick();
   check("growth panel opens on toggle", gRoot.querySelector("button.submit") !== null);
   check("three growth inputs", gRoot.querySelectorAll(".growth-weight,.growth-height,.growth-head").length === 3);
@@ -530,7 +570,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     gc && gc.domain === "huckleberry" && gc.data.device_id === "dev1" && gc.data.weight === 7.5 && gc.data.height === 68 && gc.data.head === 42 && gc.data.units === "metric",
     JSON.stringify(calls)
   );
-  check("growth panel collapses after success", gRoot.querySelector("button.submit") === null);
+  check("growth panel collapses after success", !gRoot.querySelector(".shell").classList.contains("open"));
   check("growth notice shown", gRoot.innerHTML.includes("Logged growth"));
 
   // Imperial config: weight entered as lb + oz, converted to decimal lb
@@ -539,7 +579,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   document.body.appendChild(gEl2);
   gEl2.hass = hass;
   await tick();
-  gEl2.shadowRoot.querySelector("button.growth-toggle").click();
+  gEl2.shadowRoot.querySelector("button.tile-toggle").click();
   await tick();
   check(
     "imperial weight has lb and oz inputs",
@@ -577,7 +617,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   document.body.appendChild(gEl3);
   gEl3.hass = hass;
   await tick();
-  gEl3.shadowRoot.querySelector("button.growth-toggle").click();
+  gEl3.shadowRoot.querySelector("button.tile-toggle").click();
   await tick();
   calls.length = 0;
   gEl3.shadowRoot.querySelector("button.submit").click();
