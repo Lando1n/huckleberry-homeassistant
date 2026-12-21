@@ -418,7 +418,7 @@ class HuckleberryNursingCard extends HTMLElement {
         :host { display: block; }
         ha-card { overflow: hidden; }
         .content { padding: 0; display: flex; flex-direction: column; gap: 12px; }
-        .shell { border-radius: 0; overflow: hidden; background: var(--card-background-color, #fff); }
+        .shell { border-radius: 20px; overflow: hidden; background: var(--card-background-color, #fff); }
         button.tile {
           position: relative; overflow: hidden; color: #fff; width: 100%;
           padding: 18px 20px 18px 84px; min-height: 96px; box-sizing: border-box;
@@ -713,7 +713,7 @@ class HuckleberryBottleCard extends HTMLElement {
         :host { display: block; }
         ha-card { overflow: hidden; }
         .content { padding: 0; display: flex; flex-direction: column; gap: 12px; }
-        .shell { border-radius: 0; overflow: hidden; background: var(--card-background-color, #fff); }
+        .shell { border-radius: 20px; overflow: hidden; background: var(--card-background-color, #fff); }
         button.tile {
           position: relative; overflow: hidden; color: #fff; width: 100%;
           padding: 18px 20px 18px 84px; min-height: 96px; box-sizing: border-box;
