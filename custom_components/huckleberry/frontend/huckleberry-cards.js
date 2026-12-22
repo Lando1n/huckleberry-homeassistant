@@ -1420,7 +1420,6 @@ class HuckleberryGrowthCard extends HTMLElement {
     if (!force && this._summaryFetchedKey === key) {
       return;
     }
-    this._summaryFetchedKey = key;
     const requestId = ++this._summaryRequestId;
     try {
       const result = await this._hass.callWS({
@@ -1431,22 +1430,42 @@ class HuckleberryGrowthCard extends HTMLElement {
       if (requestId !== this._summaryRequestId) {
         return;
       }
+      this._summaryFetchedKey = key;
       const rows = (result && result.rows) || [];
       if (rows.length > 0) {
-        const row = rows[0];
-        const cells = row.cells || [];
-        const line2 = [cells[0], cells[1], cells[2]].find((v) => v && v !== "—") || "";
-        this._historySummary = { startMs: row.start_ms, line2 };
+        const latest = (index) => {
+          for (const row of rows) {
+            const value = row.cells && row.cells[index];
+            if (value && value !== "—") {
+              return value;
+            }
+          }
+          return "";
+        };
+        const weight = latest(0);
+        const height = latest(1);
+        const head = latest(2);
+        const parts = [weight, height, head].filter(Boolean);
+        this._historySummary = {
+          startMs: rows[0].start_ms,
+          line2: parts.join(" · "),
+        };
       } else {
         this._historySummary = null;
       }
       this._render();
     } catch (_err) {
-      // Keep sensor-based summary fallback.
+      // Keep sensor-based summary fallback; allow retry on next update.
     }
   }
 
   _summary() {
+    if (this._historySummary && Number.isFinite(this._historySummary.startMs)) {
+      return {
+        line1: this._relativeText(this._historySummary.startMs),
+        line2: this._historySummary.line2 || "",
+      };
+    }
     const entityId = this._sensorEntityId();
     const sensor =
       entityId && this._hass ? this._hass.states[entityId] || null : null;
@@ -1469,12 +1488,6 @@ class HuckleberryGrowthCard extends HTMLElement {
         }
         return { line1: this._relativeText(startMs), line2 };
       }
-    }
-    if (this._historySummary && Number.isFinite(this._historySummary.startMs)) {
-      return {
-        line1: this._relativeText(this._historySummary.startMs),
-        line2: this._historySummary.line2 || "",
-      };
     }
     return { line1: "No measurements yet", line2: "" };
   }
