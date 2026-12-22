@@ -1311,6 +1311,9 @@ class HuckleberryGrowthCard extends HTMLElement {
     this._config = {};
     this._expanded = false;
     this._error = "";
+    this._historySummary = null;
+    this._summaryRequestId = 0;
+    this._summaryFetchedKey = "";
     this._render();
   }
 
@@ -1320,11 +1323,13 @@ class HuckleberryGrowthCard extends HTMLElement {
     }
     this._config = config;
     this._render();
+    this._fetchSummary();
   }
 
   set hass(hass) {
     this._hass = hass;
     this._render();
+    this._fetchSummary();
   }
 
   getCardSize() {
@@ -1406,32 +1411,72 @@ class HuckleberryGrowthCard extends HTMLElement {
     return `${pounds} lb ${totalOz % 16} oz`;
   }
 
+  async _fetchSummary(force) {
+    const deviceId = this._config.device_id || "";
+    if (!this._hass || !deviceId) {
+      return;
+    }
+    const key = deviceId;
+    if (!force && this._summaryFetchedKey === key) {
+      return;
+    }
+    this._summaryFetchedKey = key;
+    const requestId = ++this._summaryRequestId;
+    try {
+      const result = await this._hass.callWS({
+        type: "huckleberry/history",
+        device_id: deviceId,
+        history_type: "growth",
+      });
+      if (requestId !== this._summaryRequestId) {
+        return;
+      }
+      const rows = (result && result.rows) || [];
+      if (rows.length > 0) {
+        const row = rows[0];
+        const cells = row.cells || [];
+        const line2 = [cells[0], cells[1], cells[2]].find((v) => v && v !== "—") || "";
+        this._historySummary = { startMs: row.start_ms, line2 };
+      } else {
+        this._historySummary = null;
+      }
+      this._render();
+    } catch (_err) {
+      // Keep sensor-based summary fallback.
+    }
+  }
+
   _summary() {
     const entityId = this._sensorEntityId();
     const sensor =
       entityId && this._hass ? this._hass.states[entityId] || null : null;
     const attrs = sensor ? sensor.attributes : null;
-    if (!sensor || !attrs || sensor.state === "unknown" || !sensor.state) {
-      return { line1: "No measurements yet", line2: "" };
+    if (sensor && attrs && sensor.state !== "unknown" && sensor.state) {
+      const startMs = new Date(sensor.state).getTime();
+      if (Number.isFinite(startMs)) {
+        let line2 = "";
+        if (attrs.weight !== null && attrs.weight !== undefined) {
+          line2 =
+            attrs.weight_unit === "lbs.oz"
+              ? this._imperialWeightText(attrs.weight)
+              : `${Number(attrs.weight).toFixed(2)} ${attrs.weight_unit || ""}`.trim();
+        } else if (attrs.height !== null && attrs.height !== undefined) {
+          const unit = attrs.height_unit === "ft.in" ? "in" : attrs.height_unit || "";
+          line2 = `${Number(attrs.height).toFixed(2)} ${unit}`.trim();
+        } else if (attrs.head_circumference !== null && attrs.head_circumference !== undefined) {
+          const unit = attrs.head_unit === "hcm" ? "cm" : attrs.head_unit === "hin" ? "in" : attrs.head_unit || "";
+          line2 = `${Number(attrs.head_circumference).toFixed(2)} ${unit}`.trim();
+        }
+        return { line1: this._relativeText(startMs), line2 };
+      }
     }
-    const startMs = new Date(sensor.state).getTime();
-    if (!Number.isFinite(startMs)) {
-      return { line1: "No measurements yet", line2: "" };
+    if (this._historySummary && Number.isFinite(this._historySummary.startMs)) {
+      return {
+        line1: this._relativeText(this._historySummary.startMs),
+        line2: this._historySummary.line2 || "",
+      };
     }
-    let line2 = "";
-    if (attrs.weight !== null && attrs.weight !== undefined) {
-      line2 =
-        attrs.weight_unit === "lbs.oz"
-          ? this._imperialWeightText(attrs.weight)
-          : `${Number(attrs.weight).toFixed(2)} ${attrs.weight_unit || ""}`.trim();
-    } else if (attrs.height !== null && attrs.height !== undefined) {
-      const unit = attrs.height_unit === "ft.in" ? "in" : attrs.height_unit || "";
-      line2 = `${Number(attrs.height).toFixed(2)} ${unit}`.trim();
-    } else if (attrs.head_circumference !== null && attrs.head_circumference !== undefined) {
-      const unit = attrs.head_unit === "hcm" ? "cm" : attrs.head_unit === "hin" ? "in" : attrs.head_unit || "";
-      line2 = `${Number(attrs.head_circumference).toFixed(2)} ${unit}`.trim();
-    }
-    return { line1: this._relativeText(startMs), line2 };
+    return { line1: "No measurements yet", line2: "" };
   }
 
   async _submit() {
@@ -1492,6 +1537,9 @@ class HuckleberryGrowthCard extends HTMLElement {
       await this._hass.callService("huckleberry", "log_growth", data);
       showToast(this, "Logged growth measurements");
       this._expanded = false;
+      this._render();
+      this._fetchSummary(true);
+      return;
     } catch (err) {
       this._error = `Could not log growth: ${err.message || err}`;
     }

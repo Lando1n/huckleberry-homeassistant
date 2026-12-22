@@ -646,6 +646,39 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   const gForm = gCls.getConfigForm && gCls.getConfigForm();
   check("growth config form has units", !!gForm && gForm.schema.some((f) => f.name === "units"));
 
+  // Partial growth measurement: falls back to history when sensor is missing
+  const gEl5 = document.createElement("huckleberry-growth-card");
+  gEl5.setConfig({ device_id: "dev1" });
+  document.body.appendChild(gEl5);
+  const now2 = Date.now();
+  gEl5.hass = {
+    states: {},
+    entities: {
+      "sensor.kid_growth": { device_id: "dev1", platform: "huckleberry", unique_id: "child1_growth" },
+    },
+    devices: { dev1: { name: "Test Kid" } },
+    callService: async () => {},
+    callWS: async (msg) => {
+      if (msg.type === "huckleberry/history" && msg.history_type === "growth") {
+        return {
+          columns: ["Weight", "Height", "Head"],
+          rows: [{ start_ms: now2 - 3600000, cells: ["7.50 kg", "—", "—"] }],
+        };
+      }
+      return { columns: [], rows: [] };
+    },
+  };
+  await tick();
+  const gRoot5 = gEl5.shadowRoot;
+  check(
+    "growth summary falls back to history when sensor missing",
+    gRoot5.querySelector(".tile .ts") &&
+      !gRoot5.querySelector(".tile .ts").textContent.includes("No measurements yet") &&
+      gRoot5.querySelector(".tile .ts2") &&
+      gRoot5.querySelector(".tile .ts2").textContent.includes("7.50 kg"),
+    gRoot5.querySelector(".tile .ts")?.textContent + " | " + gRoot5.querySelector(".tile .ts2")?.textContent
+  );
+
   // ---- History card ----
   check("history element registered", !!window.customElements.get("huckleberry-history-card"));
   check(
