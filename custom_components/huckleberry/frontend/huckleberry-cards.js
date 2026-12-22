@@ -562,7 +562,6 @@ class HuckleberryBottleCard extends HTMLElement {
     this._hass = null;
     this._config = {};
     this._error = "";
-    this._notice = "";
     this._expanded = false;
     this._bottleType = "breast_milk";
     this._render();
@@ -660,7 +659,6 @@ class HuckleberryBottleCard extends HTMLElement {
 
   async _submit() {
     this._error = "";
-    this._notice = "";
     const amount = Number(this.shadowRoot.querySelector(".amount").value);
     const bottleType = this._bottleType;
     const units = this._bottleUnit();
@@ -686,7 +684,7 @@ class HuckleberryBottleCard extends HTMLElement {
       this._render();
       return;
     }
-    this._notice = "Logged bottle feed";
+    showToast(this, "Logged bottle feed");
     this._expanded = false;
     this._render();
   }
@@ -767,7 +765,6 @@ class HuckleberryBottleCard extends HTMLElement {
           background: var(--primary-color, #03a9f4); color: #fff; font-size: 1rem;
         }
         .error { padding: 0 16px 16px; color: var(--error-color, #db4437); font-size: 0.9rem; }
-        .notice { padding: 0 16px 16px; color: var(--primary-text-color, #212121); font-size: 0.9rem; }
       </style>
       <ha-card>
         <div class="content">
@@ -798,7 +795,6 @@ class HuckleberryBottleCard extends HTMLElement {
             </div></div></div>
           </div>
           ${this._error ? `<div class="error">${escapeHtml(this._error)}</div>` : ""}
-          ${this._notice ? `<div class="notice">${escapeHtml(this._notice)}</div>` : ""}
         </div>
       </ha-card>
     `;
@@ -814,8 +810,7 @@ class HuckleberryBottleCard extends HTMLElement {
     if (tileToggle) {
       tileToggle.addEventListener("click", () => {
         this._expanded = !this._expanded;
-        this._notice = "";
-        this._error = "";
+            this._error = "";
         this._render();
       });
     }
@@ -861,6 +856,16 @@ function escapeHtml(text) {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+function showToast(el, message) {
+  el.dispatchEvent(
+    new CustomEvent("hass-notification", {
+      detail: { message },
+      bubbles: true,
+      composed: true,
+    })
+  );
 }
 
 // Mode icons are inline SVGs in currentColor, so they follow the
@@ -923,7 +928,6 @@ class HuckleberryDiaperCard extends HTMLElement {
     this._color = "yellow";
     this._when = this._nowInputValue();
     this._error = "";
-    this._notice = "";
     this._render();
   }
 
@@ -1012,7 +1016,6 @@ class HuckleberryDiaperCard extends HTMLElement {
 
   async _submit() {
     this._error = "";
-    this._notice = "";
     const deviceId = this._config.device_id || "";
     if (!deviceId) {
       this._error = "Set the child device in the card configuration.";
@@ -1056,7 +1059,7 @@ class HuckleberryDiaperCard extends HTMLElement {
           ...timeData,
         });
       }
-      this._notice = `Logged ${labels[this._mode]} diaper`;
+      showToast(this, `Logged ${labels[this._mode]} diaper`);
       this._expanded = false;
       this._mode = null;
     } catch (err) {
@@ -1181,7 +1184,6 @@ class HuckleberryDiaperCard extends HTMLElement {
         .shell.open .panel-wrap { grid-template-rows: 1fr; }
         .panel-inner { overflow: hidden; }
         .error { padding: 0 16px 16px; color: var(--error-color, #db4437); font-size: 0.9rem; }
-        .notice { padding: 0 16px 16px; color: var(--primary-text-color, #212121); font-size: 0.9rem; }
       </style>
       <ha-card>
         <div class="content">
@@ -1196,7 +1198,6 @@ class HuckleberryDiaperCard extends HTMLElement {
             <div class="panel-wrap"><div class="panel-inner">${panel}</div></div>
           </div>
           ${this._error ? `<div class="error">${escapeHtml(this._error)}</div>` : ""}
-          ${this._notice ? `<div class="notice">${escapeHtml(this._notice)}</div>` : ""}
         </div>
       </ha-card>
     `;
@@ -1212,16 +1213,14 @@ class HuckleberryDiaperCard extends HTMLElement {
             this._mode = "pee";
           }
         }
-        this._notice = "";
-        this._error = "";
+            this._error = "";
         this._render();
       });
     }
     root.querySelectorAll("button.mode").forEach((button) => {
       button.addEventListener("click", () => {
         this._mode = button.dataset.mode;
-        this._notice = "";
-        this._error = "";
+            this._error = "";
         this._render();
       });
     });
@@ -1312,7 +1311,6 @@ class HuckleberryGrowthCard extends HTMLElement {
     this._config = {};
     this._expanded = false;
     this._error = "";
-    this._notice = "";
     this._render();
   }
 
@@ -1438,7 +1436,6 @@ class HuckleberryGrowthCard extends HTMLElement {
 
   async _submit() {
     this._error = "";
-    this._notice = "";
     const deviceId = this._config.device_id || "";
     if (!deviceId) {
       this._error = "Set the child device in the card configuration.";
@@ -1493,7 +1490,7 @@ class HuckleberryGrowthCard extends HTMLElement {
     }
     try {
       await this._hass.callService("huckleberry", "log_growth", data);
-      this._notice = "Logged growth measurements";
+      showToast(this, "Logged growth measurements");
       this._expanded = false;
     } catch (err) {
       this._error = `Could not log growth: ${err.message || err}`;
@@ -1590,7 +1587,6 @@ class HuckleberryGrowthCard extends HTMLElement {
         }
         .unit-cap { align-self: center; color: var(--secondary-text-color, #727272); font-size: 0.85rem; }
         .error { padding: 0 16px 16px; color: var(--error-color, #db4437); font-size: 0.9rem; }
-        .notice { padding: 0 16px 16px; color: var(--primary-text-color, #212121); font-size: 0.9rem; }
       </style>
       <ha-card>
         <div class="content">
@@ -1604,7 +1600,6 @@ class HuckleberryGrowthCard extends HTMLElement {
             <div class="panel-wrap"><div class="panel-inner">${panel}</div></div>
           </div>
           ${this._error ? `<div class="error">${escapeHtml(this._error)}</div>` : ""}
-          ${this._notice ? `<div class="notice">${escapeHtml(this._notice)}</div>` : ""}
         </div>
       </ha-card>
     `;
@@ -1620,8 +1615,7 @@ class HuckleberryGrowthCard extends HTMLElement {
     if (toggle) {
       toggle.addEventListener("click", () => {
         this._expanded = !this._expanded;
-        this._notice = "";
-        this._error = "";
+            this._error = "";
         this._render();
       });
     }
