@@ -1702,6 +1702,11 @@ class HuckleberryHistoryCard extends HTMLElement {
           label: "Rows shown",
           selector: { number: { min: 1, max: 20, mode: "box" } },
         },
+        {
+          name: "always_expanded",
+          label: "Always expanded",
+          selector: { boolean: {} },
+        },
       ],
     };
   }
@@ -1717,7 +1722,12 @@ class HuckleberryHistoryCard extends HTMLElement {
     this._loading = false;
     this._error = "";
     this._requestId = 0;
+    this._expanded = false;
     this._render();
+  }
+
+  _alwaysExpanded() {
+    return this._config.always_expanded === true;
   }
 
   setConfig(config) {
@@ -1725,6 +1735,9 @@ class HuckleberryHistoryCard extends HTMLElement {
       throw new Error("Invalid configuration");
     }
     this._config = config;
+    if (this._alwaysExpanded()) {
+      this._expanded = true;
+    }
     this._render();
     this._fetch();
   }
@@ -1810,7 +1823,8 @@ class HuckleberryHistoryCard extends HTMLElement {
     if (!root) {
       return;
     }
-    const deviceId = this._config.device_id || "";
+    const alwaysExpanded = this._alwaysExpanded();
+    const expanded = alwaysExpanded || this._expanded;
 
     const rowCount = this._rowCount();
     const visible = this._rows.slice(0, rowCount);
@@ -1840,11 +1854,42 @@ class HuckleberryHistoryCard extends HTMLElement {
     </table>`
         : "";
 
+    const typeLabel = this._type.charAt(0).toUpperCase() + this._type.slice(1);
+    const summaryLine = `${typeLabel} · ${HISTORY_RANGES[this._type]}`;
+    const panel = `
+          <div class="panel">
+            <div class="tabs" role="radiogroup" aria-label="History type">
+              ${HISTORY_TABS.map(
+                ([value, label, icon]) =>
+                  `<button class="tab ${this._type === value ? "selected" : ""}" role="radio" aria-checked="${this._type === value ? "true" : "false"}" data-type="${value}" aria-label="${label}">${icon(30)}</button>`
+              ).join("")}
+            </div>
+            <div class="range">${HISTORY_RANGES[this._type]}</div>
+            ${this._loading && this._columns.length === 0 ? `<div class="loading">Loading…</div>` : ""}
+            ${table}
+          </div>`;
+
     root.innerHTML = `
       <style>
         :host { display: block; }
         ha-card { overflow: hidden; }
         .content { padding: 0; display: flex; flex-direction: column; gap: 12px; }
+        .shell { border-radius: 20px; overflow: hidden; background: var(--card-background-color, #fff); }
+        button.tile, div.tile {
+          position: relative; overflow: hidden; color: #fff; width: 100%;
+          padding: 18px 20px 18px 104px; min-height: 96px; box-sizing: border-box;
+          display: flex; flex-direction: column; justify-content: center; text-align: left;
+          border: none; font-family: inherit; background: #3498db;
+        }
+        button.tile { cursor: pointer; }
+        div.tile { cursor: default; }
+        .tile .wm { position: absolute; left: -8px; top: 50%; transform: translateY(-50%); }
+        .tile .tt { font-size: 1.45rem; font-weight: 700; line-height: 1.15; }
+        .tile .ts { font-size: 1.05rem; margin-top: 4px; }
+        .panel-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.35s ease; }
+        .shell.open .panel-wrap { grid-template-rows: 1fr; }
+        .panel-inner { overflow: hidden; }
+        .panel { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; }
         .tabs { display: flex; gap: 8px; }
         button.tab {
           flex: 1; padding: 12px 8px; border-radius: 12px; cursor: pointer;
@@ -1856,7 +1901,7 @@ class HuckleberryHistoryCard extends HTMLElement {
         button.tab.selected {
           background: var(--primary-color, #03a9f4); border-color: transparent; color: #fff;
         }
-        .range, .loading { padding: 0 16px; font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
+        .range, .loading { font-size: 0.85rem; color: var(--secondary-text-color, #727272); }
         table { width: 100%; border-collapse: collapse; color: var(--primary-text-color, #212121); }
         th { font-size: 0.8rem; font-weight: 500; color: var(--secondary-text-color, #727272); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--divider-color, #e0e0e0); }
         td { font-size: 0.95rem; padding: 10px 8px; border-bottom: 1px solid var(--divider-color, #e0e0e0); vertical-align: top; }
@@ -1864,19 +1909,34 @@ class HuckleberryHistoryCard extends HTMLElement {
       </style>
       <ha-card>
         <div class="content">
-          <div class="tabs" role="radiogroup" aria-label="History type">
-            ${HISTORY_TABS.map(
-              ([value, label, icon]) =>
-                `<button class="tab ${this._type === value ? "selected" : ""}" role="radio" aria-checked="${this._type === value ? "true" : "false"}" data-type="${value}" aria-label="${label}">${icon(30)}</button>`
-            ).join("")}
+          <div class="shell ${expanded ? "open" : ""}">
+            ${alwaysExpanded
+              ? `<div class="tile" aria-label="History">
+              <span class="wm" style="color: rgba(0,0,0,0.22)">${alarmSvg(110)}</span>
+              <span class="tt">History</span>
+              <span class="ts">${escapeHtml(summaryLine)}</span>
+            </div>`
+              : `<button class="tile tile-toggle" aria-label="History">
+              <span class="wm" style="color: rgba(0,0,0,0.22)">${alarmSvg(110)}</span>
+              <span class="tt">History</span>
+              <span class="ts">${escapeHtml(summaryLine)}</span>
+            </button>`}
+            <div class="panel-wrap"><div class="panel-inner">${panel}</div></div>
           </div>
-          <div class="range">${HISTORY_RANGES[this._type]}</div>
-          ${this._loading && this._columns.length === 0 ? `<div class="loading">Loading…</div>` : ""}
-          ${table}
           ${this._error ? `<div class="error">${escapeHtml(this._error)}</div>` : ""}
         </div>
       </ha-card>
     `;
+
+    if (!alwaysExpanded) {
+      const toggle = root.querySelector("button.tile-toggle");
+      if (toggle) {
+        toggle.addEventListener("click", () => {
+          this._expanded = !this._expanded;
+          this._render();
+        });
+      }
+    }
 
     root.querySelectorAll("button.tab").forEach((button) => {
       button.addEventListener("click", () => {
