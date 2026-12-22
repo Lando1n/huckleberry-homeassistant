@@ -427,7 +427,7 @@ class HuckleberryNursingCard extends HTMLElement {
         .shell { border-radius: 20px; overflow: hidden; background: var(--card-background-color, #fff); }
         button.tile {
           position: relative; overflow: hidden; color: #fff; width: 100%;
-          padding: 18px 20px 18px 84px; min-height: 96px; box-sizing: border-box;
+          padding: 18px 20px 18px 84px; min-height: 112px; box-sizing: border-box;
           display: flex; flex-direction: column; justify-content: center; text-align: left;
           border: none; cursor: pointer; font-family: inherit; background: #ff7043;
         }
@@ -720,7 +720,7 @@ class HuckleberryBottleCard extends HTMLElement {
         .shell { border-radius: 20px; overflow: hidden; background: var(--card-background-color, #fff); }
         button.tile {
           position: relative; overflow: hidden; color: #fff; width: 100%;
-          padding: 18px 20px 18px 84px; min-height: 96px; box-sizing: border-box;
+          padding: 18px 20px 18px 84px; min-height: 112px; box-sizing: border-box;
           display: flex; flex-direction: column; justify-content: center; text-align: left;
           border: none; cursor: pointer; font-family: inherit; background: #ff7043;
         }
@@ -1171,7 +1171,7 @@ class HuckleberryDiaperCard extends HTMLElement {
         .shell { border-radius: 20px; overflow: hidden; background: var(--card-background-color, #fff); }
         button.tile {
           position: relative; overflow: hidden; color: #fff; width: 100%;
-          padding: 18px 20px 18px 104px; min-height: 96px; box-sizing: border-box;
+          padding: 18px 20px 18px 104px; min-height: 112px; box-sizing: border-box;
           display: flex; flex-direction: column; justify-content: center; text-align: left;
           border: none; cursor: pointer; font-family: inherit; background: #f2c230;
         }
@@ -1613,7 +1613,7 @@ class HuckleberryGrowthCard extends HTMLElement {
         .shell { border-radius: 20px; overflow: hidden; background: var(--card-background-color, #fff); }
         button.tile {
           position: relative; overflow: hidden; color: #fff; width: 100%;
-          padding: 18px 20px 18px 104px; min-height: 96px; box-sizing: border-box;
+          padding: 18px 20px 18px 104px; min-height: 112px; box-sizing: border-box;
           display: flex; flex-direction: column; justify-content: center; text-align: left;
           border: none; cursor: pointer; font-family: inherit; background: #2ecc71;
         }
@@ -1932,7 +1932,7 @@ class HuckleberryHistoryCard extends HTMLElement {
         .shell { border-radius: 20px; overflow: hidden; background: var(--card-background-color, #fff); }
         button.tile, div.tile {
           position: relative; overflow: hidden; color: #fff; width: 100%;
-          padding: 18px 20px 18px 104px; min-height: 96px; box-sizing: border-box;
+          padding: 18px 20px 18px 104px; min-height: 112px; box-sizing: border-box;
           display: flex; flex-direction: column; justify-content: center; text-align: left;
           border: none; font-family: inherit; background: #3498db;
         }
