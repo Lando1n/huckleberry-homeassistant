@@ -23,7 +23,7 @@ Registration lives in `custom_components/huckleberry/__init__.py`: `_async_regis
 - Derive entities from the device registry when possible (`hass.entities` entries filtered by device, platform, unique-ID suffix) and offer explicit entity overrides. Feeding derives both nursing switches and the nursing sensor this way.
 - Stepped numeric inputs: minus/input/plus rows. Step size comes from card config where units are configurable (bottle units ml 10 / oz 1; growth metric and imperial step tables in code).
 - Units that vary per log session belong in card config, not per-submit radios (see `bottle_units` default oz, growth `units` default metric).
-- Expanding panels: a mode/toggle button swaps content in place instead of always-visible forms. Success collapses the panel and shows a notice; errors keep it open with an inline message.
+- Expanding panels: a mode/toggle button swaps content in place instead of always-visible forms. Success collapses the panel and shows a Home Assistant toast (`hass-notification` event); errors keep it open with an inline message.
 - Static table height for history: render exactly the configured row count, padding with blank rows. Height must depend on entry count config, never pixels.
 - Icons are inline stroke SVGs in `currentColor`: theme color normally, white when selected. The poo silhouette is traced from the Noto Color Emoji glyph (SIL OFL 1.1, credited in a source comment). Do not reintroduce color emoji glyphs.
 - Growth values round to two decimals: history cells server-side, stepper display via `toFixed(2)`, submitted values rounded in `_submit`.

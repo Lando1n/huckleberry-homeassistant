@@ -223,6 +223,8 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   bRoot.querySelector('button.step-btn[data-dir="-1"]').click();
   check("minus steps oz by 1", bRoot.querySelector(".amount").value === "4");
   bRoot.querySelector(".amount").value = "95";
+  const bottleToasts = [];
+  bEl.addEventListener("hass-notification", (e) => bottleToasts.push(e.detail.message));
   bRoot.querySelector("button.log").click();
   await tick();
   const bottleCall = calls.find((c) => c.domain === "huckleberry" && c.service === "log_bottle");
@@ -237,7 +239,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     bottleCall && JSON.stringify(bottleCall.data)
   );
   check("bottle panel collapses after success", !bRoot.querySelector(".shell").classList.contains("open"));
-  check("bottle notice shown", bRoot.innerHTML.includes("Logged bottle feed"));
+  check("bottle toast shown", bottleToasts.includes("Logged bottle feed"), JSON.stringify(bottleToasts));
 
   calls.length = 0;
   bRoot.querySelector("button.tile-toggle").click();
@@ -438,6 +440,8 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   whenInput.value = "2026-01-01T08:30";
   whenInput.dispatchEvent(new window.Event("input", { bubbles: true }));
   calls.length = 0;
+  const diaperToasts = [];
+  dEl.addEventListener("hass-notification", (e) => diaperToasts.push(e.detail.message));
   dRoot.querySelector("button.submit").click();
   await tick();
   let dc = calls.find((c) => c.service === "log_diaper_poo");
@@ -447,7 +451,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     JSON.stringify(calls)
   );
   check("panel collapses after poo success", !dRoot.querySelector(".shell").classList.contains("open"));
-  check("poo notice shown", dRoot.innerHTML.includes("Logged poo diaper"));
+  check("poo toast shown", diaperToasts.includes("Logged poo diaper"), JSON.stringify(diaperToasts));
 
   // Pee: no colour swatches in panel
   dRoot.querySelector("button.tile-toggle").click();
@@ -466,7 +470,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     dc && dc.data.pee_amount === "big" && !("color" in dc.data),
     JSON.stringify(calls)
   );
-  check("pee notice shown", dRoot.innerHTML.includes("Logged pee diaper"));
+  check("pee toast shown", diaperToasts.includes("Logged pee diaper"), JSON.stringify(diaperToasts));
 
   // Both: size/colour selections carry over from previous modes (big/green)
   dRoot.querySelector("button.tile-toggle").click();
@@ -562,6 +566,8 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   gRoot.querySelector(".growth-height").value = "68";
   gRoot.querySelector(".growth-head").value = "42";
   calls.length = 0;
+  const growthToasts = [];
+  gEl.addEventListener("hass-notification", (e) => growthToasts.push(e.detail.message));
   gRoot.querySelector("button.submit").click();
   await tick();
   let gc = calls.find((c) => c.service === "log_growth");
@@ -571,7 +577,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
     JSON.stringify(calls)
   );
   check("growth panel collapses after success", !gRoot.querySelector(".shell").classList.contains("open"));
-  check("growth notice shown", gRoot.innerHTML.includes("Logged growth"));
+  check("growth toast shown", growthToasts.includes("Logged growth measurements"), JSON.stringify(growthToasts));
 
   // Imperial config: weight entered as lb + oz, converted to decimal lb
   const gEl2 = document.createElement("huckleberry-growth-card");
