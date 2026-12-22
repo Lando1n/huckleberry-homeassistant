@@ -118,7 +118,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
         },
         growth: {
           columns: ["Weight", "Height", "Head"],
-          rows: [{ start_ms: now - 86400000, cells: ["7.5 kg", "68 cm", "42 cm"] }],
+          rows: [{ start_ms: now - 86400000, cells: ["7.50 kg", "68.00 cm", "42.00 cm"] }],
         },
       };
       return canned[msg.history_type];
@@ -646,7 +646,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   const gForm = gCls.getConfigForm && gCls.getConfigForm();
   check("growth config form has units", !!gForm && gForm.schema.some((f) => f.name === "units"));
 
-  // Partial growth measurement: falls back to history when sensor is missing
+  // Partial growth measurements: show latest value for each point
   const gEl5 = document.createElement("huckleberry-growth-card");
   gEl5.setConfig({ device_id: "dev1" });
   document.body.appendChild(gEl5);
@@ -662,7 +662,11 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
       if (msg.type === "huckleberry/history" && msg.history_type === "growth") {
         return {
           columns: ["Weight", "Height", "Head"],
-          rows: [{ start_ms: now2 - 3600000, cells: ["7.50 kg", "—", "—"] }],
+          rows: [
+            { start_ms: now2 - 3600000, cells: ["8.10 kg", "—", "—"] },
+            { start_ms: now2 - 86400000, cells: ["7.90 kg", "—", "—"] },
+            { start_ms: now2 - 172800000, cells: ["7.50 kg", "68.00 cm", "42.00 cm"] },
+          ],
         };
       }
       return { columns: [], rows: [] };
@@ -671,11 +675,13 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   await tick();
   const gRoot5 = gEl5.shadowRoot;
   check(
-    "growth summary falls back to history when sensor missing",
+    "growth summary uses latest value per measurement point",
     gRoot5.querySelector(".tile .ts") &&
       !gRoot5.querySelector(".tile .ts").textContent.includes("No measurements yet") &&
       gRoot5.querySelector(".tile .ts2") &&
-      gRoot5.querySelector(".tile .ts2").textContent.includes("7.50 kg"),
+      gRoot5.querySelector(".tile .ts2").textContent.includes("8.10 kg") &&
+      gRoot5.querySelector(".tile .ts2").textContent.includes("68.00 cm") &&
+      gRoot5.querySelector(".tile .ts2").textContent.includes("42.00 cm"),
     gRoot5.querySelector(".tile .ts")?.textContent + " | " + gRoot5.querySelector(".tile .ts2")?.textContent
   );
 
