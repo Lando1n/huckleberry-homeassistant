@@ -54,7 +54,7 @@ Card patterns to reuse:
 - Bottle: orange summary tile sliding out to the bottle panel. Card-level `bottle_units` config (default oz), stepper amounts (1 oz / 10 ml), Breast Milk default selected and listed first, Submit button.
 - Diaper: yellow summary tile (last diaper from the diaper sensor) sliding out to icon mode buttons (droplet outline, traced poo silhouette, both), When override, size circle icons, and colour swatches. Submit button.
 - Growth: green summary tile (last measurement from the growth sensor) sliding out to weight/height/head steppers. Units are card config (`units`, metric default). Values round to two decimals on submit. At least one measurement required; empty fields omitted.
-- History: silhouette icon tabs, tables with a configurable fixed row count (`rows`, default 5) padded with blank rows, ranges 7 days (feeding/diaper) and 30 days (growth) server-side. Read-only for now; see the library spike below.
+- History: blue summary tile sliding out to silhouette icon tabs and tables with a configurable fixed row count (`rows`, default 5) padded with blank rows. `always_expanded: true` keeps the panel open. Ranges 7 days (feeding/diaper) and 30 days (growth) server-side. Read-only for now; see the library spike below.
 - Growth measurements display at two decimal places everywhere on cards (history rows server-side, growth steppers and submitted values client-side).
 
 ## Library boundary and the delete spike

@@ -108,8 +108,8 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
         feeding: {
           columns: ["Type", "Details"],
           rows: [
-            { start_ms: now - 3600000, cells: ["Bottle", "120 ml \u00b7 Formula"] },
-            { start_ms: now - 7200000, cells: ["Breast L", "18 min"] },
+            { start_ms: new Date().setHours(12, 0, 0, 0), cells: ["Bottle", "120 ml \u00b7 Formula"] },
+            { start_ms: new Date().setHours(10, 0, 0, 0), cells: ["Breast L", "18 min"] },
           ],
         },
         diaper: {
@@ -661,6 +661,16 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   );
   check("no title heading on history card", hRoot.querySelector(".title") === null);
   check(
+    "history tile shows summary",
+    hRoot.querySelector(".tile .ts") !== null &&
+      hRoot.querySelector(".tile .ts").textContent.includes("Feeding"),
+    hRoot.querySelector(".tile .ts") && hRoot.querySelector(".tile .ts").textContent
+  );
+  check("history panel closed initially", !hRoot.querySelector(".shell").classList.contains("open"));
+  hRoot.querySelector("button.tile-toggle").click();
+  await tick();
+  check("history panel opens on tile tap", hRoot.querySelector(".shell").classList.contains("open"));
+  check(
     "history pads to 5 rows with fillers",
     hRoot.querySelectorAll("tr.empty").length === 3 &&
       hRoot.querySelectorAll("table tr:not(.empty)").length === 3,
@@ -710,6 +720,16 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   hEl4.hass = hass;
   await tick();
   check("history title hidden when show_title false", hEl4.shadowRoot.querySelector(".title") === null);
+
+  const hEl5 = document.createElement("huckleberry-history-card");
+  hEl5.setConfig({ device_id: "dev1", always_expanded: true });
+  document.body.appendChild(hEl5);
+  hEl5.hass = hass;
+  await tick();
+  const hRoot5 = hEl5.shadowRoot;
+  check("history always expanded opens shell", hRoot5.querySelector(".shell").classList.contains("open"));
+  check("history always expanded has no toggle button", hRoot5.querySelector("button.tile-toggle") === null);
+  check("history always expanded still renders tabs", hRoot5.querySelectorAll("button.tab").length === 3);
 
   // ---- Elapsed clock ticking ----
   const tickHassBase = {
